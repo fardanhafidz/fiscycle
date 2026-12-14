@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
-import { DemoPitchToolbar } from "@/components/shared/DemoPitchToolbar";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,7 +24,6 @@ export default function RootLayout({
     <html lang="id">
       <body className="font-sans antialiased">
         {children}
-        <DemoPitchToolbar />
         <Toaster position="top-center" richColors />
       </body>
     </html>

@@ -1,8 +1,12 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { useHydrated } from '@/hooks/useHydrated';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useMitraStore } from '@/store/useMitraStore';
+import { hydrateWorkspace } from '@/lib/hydrateWorkspace';
+import { getHomeRouteForUser } from '@/lib/routing';
 import type { Role } from '@/lib/types';
 import { WorkspaceSkeleton } from './WorkspaceSkeleton';
 
@@ -18,26 +22,59 @@ export function RoleGuard({
   allowUnonboardedMitra = false,
 }: RoleGuardProps) {
   const hydrated = useHydrated();
-  const { currentUser, quickLoginAsRole, completeMitraOnboarding } = useAuthStore();
+  const pathname = usePathname();
+  const router = useRouter();
+  const currentUser = useAuthStore((s) => s.currentUser);
+  const refreshSession = useAuthStore((s) => s.refreshSession);
+  const [verified, setVerified] = useState(false);
 
   useEffect(() => {
     if (!hydrated) return;
+    let active = true;
 
-    // Review-Mode Seamless Auto-Switch
-    if (!currentUser || currentUser.role !== allowedRole) {
-      quickLoginAsRole(allowedRole);
-      return;
-    }
+    (async () => {
+      const serverUser = await refreshSession();
+      if (!active) return;
 
-    // Role-specific checks: Auto-complete onboarding for smooth reviewer experience
-    if (allowedRole === 'mitra' && !allowUnonboardedMitra) {
-      if (!currentUser.partnerTokenVerified || !currentUser.onboardingCompleted) {
-        completeMitraOnboarding();
+      if (!serverUser) {
+        router.replace(`/auth/login?next=${encodeURIComponent(pathname)}`);
+        return;
       }
-    }
-  }, [hydrated, currentUser, allowedRole, allowUnonboardedMitra, quickLoginAsRole, completeMitraOnboarding]);
 
-  if (!hydrated || !currentUser || currentUser.role !== allowedRole) {
+      if (serverUser.role !== allowedRole) {
+        router.replace(getHomeRouteForUser(serverUser));
+        return;
+      }
+
+      if (
+        allowedRole === 'mitra' &&
+        !allowUnonboardedMitra &&
+        (!serverUser.partnerTokenVerified || !serverUser.onboardingCompleted) &&
+        !pathname.startsWith('/mitra/onboarding')
+      ) {
+        router.replace(getHomeRouteForUser(serverUser));
+        return;
+      }
+
+      await hydrateWorkspace();
+      if (active) setVerified(true);
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [hydrated, allowedRole, allowUnonboardedMitra, pathname, refreshSession, router]);
+
+  useEffect(() => {
+    if (!verified) return;
+    if (allowedRole !== 'mitra' && allowedRole !== 'admin') return;
+    const timer = setInterval(() => {
+      useMitraStore.getState().loadSensorPonds();
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [verified, allowedRole]);
+
+  if (!hydrated || !verified || !currentUser || currentUser.role !== allowedRole) {
     return <WorkspaceSkeleton />;
   }
 

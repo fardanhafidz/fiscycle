@@ -1,9 +1,7 @@
 'use client';
 
-import React, { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuthStore } from '@/store/useAuthStore';
-import B2BHeader from '@/components/b2b/B2BHeader';
+import React from 'react';
+import { RoleGuard } from '@/components/shared/RoleGuard';
 import B2BBottomNavbar from '@/components/b2b/B2BBottomNavbar';
 
 export default function B2BLayout({
@@ -11,23 +9,14 @@ export default function B2BLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const router = useRouter();
-  const { currentUser, quickLoginAsRole } = useAuthStore();
-
-  useEffect(() => {
-    // If not logged in or wrong role, auto-switch for seamless reviewer mode
-    if (!currentUser || currentUser.role !== 'b2b') {
-      quickLoginAsRole('b2b');
-    }
-  }, [currentUser, quickLoginAsRole, router]);
-
   return (
-    <div className="min-h-screen bg-slate-100/60 font-sans antialiased">
-      <main className="max-w-md mx-auto min-h-screen bg-[#f3f9fc] pb-24 relative shadow-md">
-        <B2BHeader />
-        {children}
-        <B2BBottomNavbar />
-      </main>
-    </div>
+    <RoleGuard allowedRole="b2b">
+      <div className="min-h-screen bg-[#f1f5f9] flex justify-center font-sans antialiased">
+        <main className="w-full max-w-[390px] min-h-screen bg-[#f8fafc] border-x border-[#e2e8f0] pb-[80px] relative shadow-[0px_4px_16px_0px_rgba(15,23,42,0.05)]">
+          {children}
+          <B2BBottomNavbar />
+        </main>
+      </div>
+    </RoleGuard>
   );
 }

@@ -16,9 +16,8 @@ import {
   SIZE_GRADE_OPTIONS,
 } from '@/lib/constants';
 import { computeCheckoutTotals } from '@/lib/pricing';
-import { nextAvailableId } from '@/lib/ids';
-import { SEED_ORDERS, SEED_RETAIL_CATALOG, SEED_ADDRESSES } from '@/mocks/seed';
 import { persistStorage, storageKey } from './storage';
+import { useWastePointStore } from './useWastePointStore';
 
 export interface B2BCartStoreState {
   b2bDraft: B2BProcurementDraft;
@@ -31,6 +30,10 @@ export interface B2BCartStoreState {
   retailCatalog: RetailFishProduct[];
 
   // Actions
+  hydrateFromBootstrap: (data: {
+    orders?: FishOrder[];
+    retailCatalog?: RetailFishProduct[];
+  }) => void;
   updateB2BDraft: (patch: Partial<B2BProcurementDraft>) => void;
   setB2BRedeemPoints: (redeem: boolean) => void;
   computeB2BCheckoutTotals: (balancePoints: number) => {
@@ -40,7 +43,7 @@ export interface B2BCartStoreState {
     discountIdr: number;
     totalIdr: number;
   };
-  submitB2BOrder: (buyer: User, balancePoints: number) => FishOrder;
+  submitB2BOrder: (buyer: User, balancePoints: number) => Promise<FishOrder>;
 
   addToB2CCart: (product: RetailFishProduct, quantityKg: number) => void;
   removeFromB2CCart: (productId: string) => void;
@@ -55,20 +58,23 @@ export interface B2BCartStoreState {
     discountIdr: number;
     totalIdr: number;
   };
-  submitB2COrder: (buyer: User, balancePoints: number) => FishOrder;
+  submitB2COrder: (buyer: User, balancePoints: number, deliveryAddress?: string) => Promise<FishOrder>;
 
   updateOrderStatus: (orderId: string, status: OrderStatus, allocationId?: string) => void;
-  resetB2BCartStore: () => void;
+  clearCartStore: () => void;
 }
+
+const defaultDeliveryDate = () =>
+  new Date(Date.now() + 3 * 86400_000).toISOString().slice(0, 10);
 
 const INITIAL_B2B_DRAFT: B2BProcurementDraft = {
   species: 'Nila',
   sizeGradeLabel: '300-400g/ekor',
-  quantityKg: 500,
+  quantityKg: 300,
   unitMode: 'kg',
   pricePerKgIdr: 32000,
   frequency: 'Sekali',
-  deliveryDate: '2026-11-16',
+  deliveryDate: defaultDeliveryDate(),
   deliveryAddress: 'Jl. Raya Darmo No. 88, Surabaya',
 };
 
@@ -81,8 +87,14 @@ export const useB2BCartStore = create<B2BCartStoreState>()(
       b2cFulfilment: 'Antar + Jemput Sampah',
       b2cEstimatedWasteKg: 3,
       b2cRedeemPoints: false,
-      orders: structuredClone(SEED_ORDERS),
-      retailCatalog: structuredClone(SEED_RETAIL_CATALOG),
+      orders: [],
+      retailCatalog: [],
+
+      hydrateFromBootstrap: (data) =>
+        set({
+          orders: data.orders ?? [],
+          retailCatalog: data.retailCatalog ?? [],
+        }),
 
       updateB2BDraft: (patch) =>
         set((state) => {
@@ -109,51 +121,41 @@ export const useB2BCartStore = create<B2BCartStoreState>()(
         });
       },
 
-      submitB2BOrder: (buyer, balancePoints) => {
-        const { b2bDraft, orders, computeB2BCheckoutTotals } = get();
-        const totals = computeB2BCheckoutTotals(balancePoints);
-        const orderId = nextAvailableId(
-          'ORD',
-          orders.map((o) => o.id),
-          241
-        );
-
-        const newOrder: FishOrder = {
-          id: orderId,
-          buyerUserId: buyer.id,
-          buyerName: buyer.organizationName || buyer.name,
-          buyerChannel: 'b2b',
-          species: b2bDraft.species,
-          sizeGradeLabel: b2bDraft.sizeGradeLabel,
-          quantityKg: b2bDraft.quantityKg,
-          pricePerKgIdr: b2bDraft.pricePerKgIdr,
-          frequency: b2bDraft.frequency,
-          fulfilmentType: 'Antar Kurir Fiscycle',
-          deliveryDate: b2bDraft.deliveryDate,
-          deliveryAddress: b2bDraft.deliveryAddress,
-          subtotalIdr: totals.subtotalIdr,
-          shippingIdr: totals.shippingIdr,
-          pointsRedeemed: totals.redeemablePoints,
-          discountIdr: totals.discountIdr,
-          totalIdr: totals.totalIdr,
-          status: 'Menunggu Alokasi',
-          allocationIds: [],
-          createdAt: new Date().toISOString(),
-        };
+      submitB2BOrder: async (_buyer, _balancePoints) => {
+        const { b2bDraft, b2bRedeemPoints } = get();
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            buyerChannel: 'b2b',
+            species: b2bDraft.species,
+            sizeGradeLabel: b2bDraft.sizeGradeLabel,
+            quantityKg: b2bDraft.quantityKg,
+            pricePerKgIdr: b2bDraft.pricePerKgIdr,
+            frequency: b2bDraft.frequency,
+            fulfilmentType: 'Antar Kurir Fiscycle',
+            deliveryDate: b2bDraft.deliveryDate || defaultDeliveryDate(),
+            deliveryAddress: b2bDraft.deliveryAddress,
+            redeemPoints: b2bRedeemPoints,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.order) throw new Error(data?.error || 'Gagal mengajukan pesanan B2B');
 
         set((state) => ({
-          orders: [newOrder, ...state.orders],
+          orders: [data.order, ...state.orders],
           b2bRedeemPoints: false,
         }));
 
-        return newOrder;
+        if (data.pointsRedeemed > 0) {
+          await useWastePointStore.getState().refreshWalletFromBootstrap();
+        }
+        return data.order as FishOrder;
       },
 
       addToB2CCart: (product, quantityKg) =>
         set((state) => {
-          const existingIndex = state.b2cCart.findIndex(
-            (item) => item.product.id === product.id
-          );
+          const existingIndex = state.b2cCart.findIndex((item) => item.product.id === product.id);
           if (existingIndex >= 0) {
             const nextCart = [...state.b2cCart];
             nextCart[existingIndex] = {
@@ -173,9 +175,7 @@ export const useB2BCartStore = create<B2BCartStoreState>()(
       updateB2CCartQty: (productId, quantityKg) =>
         set((state) => {
           if (quantityKg <= 0) {
-            return {
-              b2cCart: state.b2cCart.filter((item) => item.product.id !== productId),
-            };
+            return { b2cCart: state.b2cCart.filter((item) => item.product.id !== productId) };
           }
           return {
             b2cCart: state.b2cCart.map((item) =>
@@ -185,9 +185,7 @@ export const useB2BCartStore = create<B2BCartStoreState>()(
         }),
 
       setB2CFulfilment: (fulfilment) => set({ b2cFulfilment: fulfilment }),
-
       setB2CEstimatedWasteKg: (kg) => set({ b2cEstimatedWasteKg: kg }),
-
       setB2CRedeemPoints: (redeem) => set({ b2cRedeemPoints: redeem }),
 
       computeB2CCheckoutTotals: (balancePoints) => {
@@ -197,7 +195,6 @@ export const useB2BCartStore = create<B2BCartStoreState>()(
           0
         );
         const shipping = B2C_SHIPPING_IDR[b2cFulfilment];
-
         return computeCheckoutTotals({
           subtotalIdr: subtotal,
           shippingIdr: shipping,
@@ -206,63 +203,52 @@ export const useB2BCartStore = create<B2BCartStoreState>()(
         });
       },
 
-      submitB2COrder: (buyer, balancePoints) => {
-        const { b2cCart, b2cFulfilment, orders, computeB2CCheckoutTotals } = get();
-        if (b2cCart.length === 0) {
-          throw new Error('Keranjang kosong');
-        }
+      submitB2COrder: async (buyer, balancePoints, deliveryAddress) => {
+        const { b2cCart, b2cFulfilment, b2cRedeemPoints, computeB2CCheckoutTotals } = get();
+        if (b2cCart.length === 0) throw new Error('Keranjang kosong');
 
         const totals = computeB2CCheckoutTotals(balancePoints);
         const totalQty = b2cCart.reduce((sum, item) => sum + item.quantityKg, 0);
         const firstItem = b2cCart[0];
-
         const summaryLabel = b2cCart
           .map((i) => `${i.product.species} ${i.quantityKg} kg`)
           .join(' + ');
 
-        const orderId = nextAvailableId(
-          'ORD',
-          orders.map((o) => o.id),
-          241
-        );
-
-        const buyerAddress =
-          (SEED_ADDRESSES as Record<string, string>)[buyer.id] ??
-          'Jl. Manyar Kertoarjo No. 21, Surabaya';
-
-        const newOrder: FishOrder = {
-          id: orderId,
-          buyerUserId: buyer.id,
-          buyerName: buyer.name,
-          buyerChannel: 'b2c',
-          species: firstItem.product.species,
-          sizeGradeLabel: summaryLabel,
-          quantityKg: totalQty,
-          pricePerKgIdr: Math.round(totals.subtotalIdr / totalQty),
-          frequency: 'Sekali',
-          fulfilmentType: b2cFulfilment,
-          deliveryDate: '2026-11-05',
-          deliveryAddress:
-            b2cFulfilment === 'Ambil di Depot'
-              ? 'Depot Fiscycle Surabaya'
-              : buyerAddress,
-          subtotalIdr: totals.subtotalIdr,
-          shippingIdr: totals.shippingIdr,
-          pointsRedeemed: totals.redeemablePoints,
-          discountIdr: totals.discountIdr,
-          totalIdr: totals.totalIdr,
-          status: 'Dialokasikan',
-          allocationIds: [],
-          createdAt: new Date().toISOString(),
-        };
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            buyerChannel: 'b2c',
+            species: firstItem.product.species,
+            sizeGradeLabel: summaryLabel,
+            quantityKg: totalQty,
+            subtotalIdr: totals.subtotalIdr,
+            pricePerKgIdr: Math.round(totals.subtotalIdr / totalQty),
+            frequency: 'Sekali',
+            fulfilmentType: b2cFulfilment,
+            deliveryDate: new Date(Date.now() + 86400_000).toISOString().slice(0, 10),
+            deliveryAddress:
+              deliveryAddress ||
+              (b2cFulfilment === 'Ambil di Depot'
+                ? 'Depot Fiscycle Surabaya'
+                : buyer.address || 'Surabaya'),
+            redeemPoints: b2cRedeemPoints,
+            items: b2cCart.map((i) => ({ productId: i.product.id, quantityKg: i.quantityKg })),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.order) throw new Error(data?.error || 'Gagal membuat pesanan B2C');
 
         set((state) => ({
-          orders: [newOrder, ...state.orders],
+          orders: [data.order, ...state.orders],
           b2cCart: [],
           b2cRedeemPoints: false,
         }));
 
-        return newOrder;
+        if (data.pointsRedeemed > 0) {
+          await useWastePointStore.getState().refreshWalletFromBootstrap();
+        }
+        return data.order as FishOrder;
       },
 
       updateOrderStatus: (orderId, status, allocationId) =>
@@ -277,16 +263,14 @@ export const useB2BCartStore = create<B2BCartStoreState>()(
           }),
         })),
 
-      resetB2BCartStore: () =>
+      clearCartStore: () =>
         set({
-          b2bDraft: { ...INITIAL_B2B_DRAFT },
+          b2bDraft: { ...INITIAL_B2B_DRAFT, deliveryDate: defaultDeliveryDate() },
           b2bRedeemPoints: false,
           b2cCart: [],
-          b2cFulfilment: 'Antar + Jemput Sampah',
-          b2cEstimatedWasteKg: 3,
           b2cRedeemPoints: false,
-          orders: structuredClone(SEED_ORDERS),
-          retailCatalog: structuredClone(SEED_RETAIL_CATALOG),
+          orders: [],
+          retailCatalog: [],
         }),
     }),
     {

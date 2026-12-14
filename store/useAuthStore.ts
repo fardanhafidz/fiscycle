@@ -2,190 +2,132 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { User, Role, RegisterDraft } from '@/lib/types';
 import { getHomeRouteForUser } from '@/lib/routing';
-import { nextAvailableId } from '@/lib/ids';
-import { PARTNER_TOKEN_REGEX, DEMO_OTP_CODE } from '@/lib/constants';
-import { SEED_USERS } from '@/mocks/seed';
 import { persistStorage, storageKey } from './storage';
-import { useAdminStore } from './useAdminStore';
 
 export interface AuthStoreState {
   currentUser: User | null;
-  users: User[];
   registerDraft: RegisterDraft | null;
+  pendingMitraToken: string | null;
+  pendingMitraContact: string | null;
 
   // Actions
-  loginWithEmail: (email: string) => {
-    ok: boolean;
-    redirectTo?: string;
-    error?: string;
-  };
-  quickLoginAsRole: (role: Role) => string;
-  setRegisterDraft: (draft: RegisterDraft) => void;
-  completeRegistrationWithRole: (role: Role) => {
+  setUser: (user: User | null) => void;
+  signInServerUser: (account: User) => string;
+  refreshSession: () => Promise<User | null>;
+  setRegisterDraft: (draft: RegisterDraft | null) => void;
+  setPendingMitraVerification: (token: string, contact: string) => void;
+  completeRegistrationWithRole: (role: Role) => Promise<{
     user: User;
     redirectTo: string;
-  };
-  verifyMitraToken: (token: string, phoneOrEmail: string) => boolean;
-  verifyMitraOtp: (otpCode: string) => boolean;
-  completeMitraOnboarding: () => void;
-  logout: () => void;
-  resetAuthStore: () => void;
-}
-
-function getAvatarInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) {
-    return parts[0].slice(0, 2).toUpperCase();
-  }
-  return (parts[0][0] + parts[1][0]).toUpperCase();
+  }>;
+  completeMitraOnboarding: () => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthStoreState>()(
   persist(
     (set, get) => ({
       currentUser: null,
-      users: structuredClone(SEED_USERS),
       registerDraft: null,
+      pendingMitraToken: null,
+      pendingMitraContact: null,
 
-      loginWithEmail: (email: string) => {
-        const { users } = get();
-        const normalized = email.trim().toLowerCase();
-        const foundUser = users.find((u) => u.email.toLowerCase() === normalized);
+      setUser: (user) => set({ currentUser: user }),
 
-        if (!foundUser) {
-          return {
-            ok: false,
-            error: 'Email belum terdaftar. Silakan daftar terlebih dahulu.',
-          };
+      signInServerUser: (account) => {
+        const user: User = { ...account, serverAccount: true };
+        set({ currentUser: user });
+        return getHomeRouteForUser(user);
+      },
+
+      refreshSession: async () => {
+        try {
+          const res = await fetch('/api/auth/me', { cache: 'no-store' });
+          if (!res.ok) {
+            set({ currentUser: null });
+            return null;
+          }
+          const data = await res.json();
+          if (data?.user) {
+            set({ currentUser: data.user });
+            return data.user as User;
+          }
+          set({ currentUser: null });
+          return null;
+        } catch {
+          return get().currentUser;
         }
-
-        set({ currentUser: foundUser });
-        return {
-          ok: true,
-          redirectTo: getHomeRouteForUser(foundUser),
-        };
       },
 
-      quickLoginAsRole: (role: Role) => {
-        const { users } = get();
-        const foundUser = users.find((u) => u.role === role);
-        if (!foundUser) return '/auth/login';
+      setRegisterDraft: (draft) => set({ registerDraft: draft }),
 
-        set({ currentUser: foundUser });
-        return getHomeRouteForUser(foundUser);
-      },
+      setPendingMitraVerification: (token, contact) =>
+        set({ pendingMitraToken: token, pendingMitraContact: contact }),
 
-      setRegisterDraft: (draft: RegisterDraft) => set({ registerDraft: draft }),
-
-      completeRegistrationWithRole: (role: Role) => {
-        const { users, registerDraft } = get();
+      completeRegistrationWithRole: async (role: Role) => {
+        const { registerDraft } = get();
         if (!registerDraft) {
           throw new Error('Data pendaftaran tidak ditemukan');
         }
 
-        const newId = nextAvailableId(
-          'USR-NEW',
-          users.map((u) => u.id),
-          1,
-          2
-        );
-
-        const initials = getAvatarInitials(registerDraft.name);
-
-        const newUser: User = {
-          id: newId,
-          name: registerDraft.name,
-          email: registerDraft.email,
-          phone: registerDraft.phone,
-          role,
-          organizationName: registerDraft.organizationName,
-          avatarInitials: initials,
-          ...(role === 'mitra'
-            ? {
-                partnerTokenVerified: false,
-                onboardingCompleted: false,
-              }
-            : {}),
-        };
-
-        const nextUsers = [...users, newUser];
-        set({
-          users: nextUsers,
-          currentUser: newUser,
-          registerDraft: null,
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: registerDraft.name,
+            organizationName: registerDraft.organizationName,
+            email: registerDraft.email,
+            phone: registerDraft.phone,
+            password: registerDraft.password,
+            role,
+          }),
         });
 
-        return {
-          user: newUser,
-          redirectTo: getHomeRouteForUser(newUser),
-        };
-      },
-
-      verifyMitraToken: (token: string, phoneOrEmail: string) => {
-        if (!PARTNER_TOKEN_REGEX.test(token.trim())) {
-          return false;
+        const data = await res.json();
+        if (!res.ok || !data?.user) {
+          throw new Error(data?.error || 'Gagal menyelesaikan pendaftaran');
         }
 
-        if (phoneOrEmail.trim().length < 8) {
-          return false;
+        const user = data.user as User;
+        set({ currentUser: user, registerDraft: null });
+        return { user, redirectTo: getHomeRouteForUser(user) };
+      },
+
+      completeMitraOnboarding: async () => {
+        try {
+          await fetch('/api/mitra/onboarding', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ step: 'activate' }),
+          });
+        } catch {
+          // ignore network hiccup, state updated below
         }
-
-        const adminLeads = useAdminStore.getState().leads;
-        const validTokens = new Set<string>([
-          'FSC-FARM-0028',
-          ...adminLeads
-            .map((l) => l.issuedPartnerToken)
-            .filter((t): t is string => Boolean(t)),
-        ]);
-
-        return validTokens.has(token.trim());
-      },
-
-      verifyMitraOtp: (otpCode: string) => {
-        if (otpCode.trim() !== DEMO_OTP_CODE) {
-          return false;
+        const cur = get().currentUser;
+        if (cur) {
+          set({
+            currentUser: {
+              ...cur,
+              partnerTokenVerified: true,
+              onboardingCompleted: true,
+            },
+          });
         }
-
-        const { currentUser, users } = get();
-        if (!currentUser) return true;
-
-        const updatedUser: User = {
-          ...currentUser,
-          partnerTokenVerified: true,
-        };
-
-        set({
-          currentUser: updatedUser,
-          users: users.map((u) => (u.id === currentUser.id ? updatedUser : u)),
-        });
-
-        return true;
       },
 
-      completeMitraOnboarding: () => {
-        const { currentUser, users } = get();
-        if (!currentUser) return;
-
-        const updatedUser: User = {
-          ...currentUser,
-          partnerTokenVerified: true,
-          onboardingCompleted: true,
-        };
-
-        set({
-          currentUser: updatedUser,
-          users: users.map((u) => (u.id === currentUser.id ? updatedUser : u)),
-        });
-      },
-
-      logout: () => set({ currentUser: null }),
-
-      resetAuthStore: () =>
+      logout: async () => {
+        try {
+          await fetch('/api/auth/logout', { method: 'POST' });
+        } catch {
+          // ignore
+        }
         set({
           currentUser: null,
-          users: structuredClone(SEED_USERS),
           registerDraft: null,
-        }),
+          pendingMitraToken: null,
+          pendingMitraContact: null,
+        });
+      },
     }),
     {
       name: storageKey('auth'),

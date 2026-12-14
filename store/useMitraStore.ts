@@ -8,21 +8,21 @@ import type {
   BsfBatch,
   BsfFeedAllocation,
   SupplyAllocationOffer,
-  TelemetryHistoryPoint,
 } from '@/lib/types';
-import { derivePondStatus } from '@/lib/telemetry';
-import { nextAvailableId } from '@/lib/ids';
-import {
-  SEED_FARM,
-  SEED_PONDS,
-  SEED_TASKS,
-  SEED_DEVICES,
-  SEED_BSF_BATCHES,
-  SEED_BSF_FEED_ALLOCATIONS,
-  SEED_ALLOCATION_OFFERS,
-} from '@/mocks/seed';
+import { fetchSensorPonds } from '@/lib/sensorPonds';
 import { persistStorage, storageKey } from './storage';
 import { useB2BCartStore } from './useB2BCartStore';
+
+const EMPTY_FARM: Farm = {
+  id: '',
+  partnerToken: '',
+  name: 'Tambak Mitra',
+  ownerUserId: '',
+  city: '',
+  province: '',
+  totalAreaM2: 0,
+  sensorLastSyncedText: 'Memuat...',
+};
 
 export interface MitraStoreState {
   farm: Farm;
@@ -32,8 +32,19 @@ export interface MitraStoreState {
   bsfBatches: BsfBatch[];
   bsfFeedAllocations: BsfFeedAllocation[];
   allocationOffers: SupplyAllocationOffer[];
+  hydratedFromServer: boolean;
 
   // Actions
+  hydrateFromBootstrap: (data: {
+    farm?: Farm | null;
+    ponds?: Pond[];
+    tasks?: FarmTask[];
+    devices?: IoTDevice[];
+    bsfBatches?: BsfBatch[];
+    bsfFeedAllocations?: BsfFeedAllocation[];
+    allocationOffers?: SupplyAllocationOffer[];
+  }) => void;
+  loadSensorPonds: () => Promise<void>;
   getPondSummaryCounts: () => {
     total: number;
     baik: number;
@@ -41,170 +52,194 @@ export interface MitraStoreState {
     kritis: number;
   };
   resolvePondAlert: (pondId: string) => void;
+  updatePond: (pondId: string, patch: Partial<Pond> & Record<string, unknown>) => Promise<void>;
   toggleTaskCompleted: (taskId: string) => void;
+  logFeedForPond: (pondId: string, feedKg: number, feedType?: string, notes?: string) => Promise<void>;
+  createBsfBatch: (input: { biopondCode: string; organicInputTotalKg: number }) => Promise<BsfBatch>;
   addPondDuringOnboarding: (
-    pond: Omit<Pond, 'id' | 'telemetry' | 'telemetryHistory' | 'harvest' | 'feed'>
-  ) => void;
-  linkVerifiedWasteToBsf: (
-    batchId: string,
-    contributionId: string,
-    addedKg: number
-  ) => void;
-  allocateBsfToPond: (batchId: string, pondId: string, maggotKg: number) => void;
+    pond: Omit<Pond, 'id' | 'telemetry' | 'telemetryHistory' | 'harvest' | 'feed'> & {
+      sourceType?: 'supabase' | 'firebase' | 'manual';
+      endpointUrl?: string;
+      targetResource?: string;
+      sourcePoolId?: string;
+      authToken?: string;
+    }
+  ) => Promise<Pond>;
+  linkVerifiedWasteToBsf: (batchId: string, contributionId: string, addedKg: number) => void;
+  allocateBsfToPond: (batchId: string, pondId: string, maggotKg: number) => Promise<void>;
+  calibrateDevice: (deviceId: string) => Promise<void>;
   receiveAllocationOffer: (offer: SupplyAllocationOffer) => void;
-  respondToAllocation: (offerId: string, accept: boolean) => void;
-  resetMitraStore: () => void;
+  respondToAllocation: (offerId: string, accept: boolean) => Promise<void>;
+  clearMitraStore: () => void;
 }
 
 export const useMitraStore = create<MitraStoreState>()(
   persist(
     (set, get) => ({
-      farm: structuredClone(SEED_FARM),
-      ponds: structuredClone(SEED_PONDS),
-      tasks: structuredClone(SEED_TASKS),
-      devices: structuredClone(SEED_DEVICES),
-      bsfBatches: structuredClone(SEED_BSF_BATCHES),
-      bsfFeedAllocations: structuredClone(SEED_BSF_FEED_ALLOCATIONS),
-      allocationOffers: structuredClone(SEED_ALLOCATION_OFFERS),
+      farm: EMPTY_FARM,
+      ponds: [],
+      tasks: [],
+      devices: [],
+      bsfBatches: [],
+      bsfFeedAllocations: [],
+      allocationOffers: [],
+      hydratedFromServer: false,
+
+      hydrateFromBootstrap: (data) =>
+        set((state) => {
+          const serverPonds = data.ponds ?? [];
+          const prevById = new Map(state.ponds.map((p) => [p.id, p]));
+          const mergedPonds = serverPonds.map((sp) => {
+            const prev = prevById.get(sp.id);
+            if (!prev || prev.telemetry.recordedAt === '') return sp;
+            return {
+              ...sp,
+              status: prev.status,
+              telemetry: prev.telemetry,
+              telemetryHistory: prev.telemetryHistory.length ? prev.telemetryHistory : sp.telemetryHistory,
+              sensor: prev.sensor ?? sp.sensor,
+            };
+          });
+          return {
+            farm: data.farm ?? state.farm,
+            ponds: mergedPonds,
+            tasks: data.tasks ?? [],
+            devices: data.devices ?? [],
+            bsfBatches: data.bsfBatches ?? [],
+            bsfFeedAllocations: data.bsfFeedAllocations ?? [],
+            allocationOffers: data.allocationOffers ?? [],
+            hydratedFromServer: true,
+          };
+        }),
+
+      loadSensorPonds: async () => {
+        try {
+          const remote = await fetchSensorPonds(get().ponds);
+          set({ ponds: remote });
+        } catch (error) {
+          console.error('Gagal memuat kolam sensor', error);
+        }
+      },
 
       getPondSummaryCounts: () => {
         const { ponds } = get();
         let baik = 0;
         let perhatian = 0;
         let kritis = 0;
-
         for (const pond of ponds) {
           if (pond.status === 'Baik') baik += 1;
           else if (pond.status === 'Perhatian') perhatian += 1;
           else if (pond.status === 'Kritis') kritis += 1;
         }
-
-        return {
-          total: ponds.length,
-          baik,
-          perhatian,
-          kritis,
-        };
+        return { total: ponds.length, baik, perhatian, kritis };
       },
 
-      resolvePondAlert: (pondId: string) =>
-        set((state) => {
-          const nextPonds = state.ponds.map((p) => {
-            if (p.id !== pondId) return p;
-
-            const nextTelemetry = {
-              ...p.telemetry,
-              dissolvedOxygenMgL: 5.6,
-              trend: {
-                ...p.telemetry.trend,
-                dissolvedOxygenMgL: 'up' as const,
-              },
-            };
-
-            const nextHistory: TelemetryHistoryPoint[] = p.telemetryHistory.map(
-              (h, idx) => {
-                if (idx === p.telemetryHistory.length - 1) {
-                  return { ...h, dissolvedOxygenMgL: 5.6 };
-                }
-                return h;
-              }
-            );
-
-            const nextInsight = p.activeInsight
-              ? { ...p.activeInsight, resolved: true }
-              : undefined;
-
-            const nextStatus = derivePondStatus(nextTelemetry);
-
-            return {
-              ...p,
-              telemetry: nextTelemetry,
-              telemetryHistory: nextHistory,
-              activeInsight: nextInsight,
-              status: nextStatus,
-            };
-          });
-
-          const nextTasks = state.tasks.map((t) => {
-            if (t.pondId === pondId && t.category === 'Kualitas Air') {
-              return { ...t, completed: true };
-            }
-            return t;
-          });
-
-          return {
-            ponds: nextPonds,
-            tasks: nextTasks,
-          };
-        }),
-
-      toggleTaskCompleted: (taskId: string) =>
+      resolvePondAlert: (pondId) => {
         set((state) => ({
-          tasks: state.tasks.map((t) =>
-            t.id === taskId ? { ...t, completed: !t.completed } : t
+          ponds: state.ponds.map((p) =>
+            p.id === pondId
+              ? {
+                  ...p,
+                  activeInsight: p.activeInsight ? { ...p.activeInsight, resolved: true } : undefined,
+                  status: 'Baik',
+                }
+              : p
           ),
-        })),
+          tasks: state.tasks.map((t) =>
+            t.pondId === pondId && t.category === 'Kualitas Air' ? { ...t, completed: true } : t
+          ),
+        }));
+        fetch(`/api/ponds/${pondId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ resolveAlert: true }),
+        }).catch(() => {});
+      },
 
-      addPondDuringOnboarding: (pondData) =>
-        set((state) => {
-          const newId = nextAvailableId(
-            'POND',
-            state.ponds.map((p) => p.id),
-            7,
-            2
-          );
+      updatePond: async (pondId, patch) => {
+        const res = await fetch(`/api/ponds/${pondId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(patch),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error || 'Gagal memperbarui kolam');
+        set((state) => ({
+          ponds: state.ponds.map((p) =>
+            p.id === pondId
+              ? {
+                  ...data.pond,
+                  status: p.status,
+                  telemetry: p.telemetry,
+                  telemetryHistory: p.telemetryHistory,
+                  sensor: p.sensor,
+                }
+              : p
+          ),
+        }));
+      },
 
-          const defaultDays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-          const defaultHistory: TelemetryHistoryPoint[] = defaultDays.map((dayLabel) => ({
-            dayLabel,
-            ph: 7.2,
-            temperatureC: 28.0,
-            dissolvedOxygenMgL: 6.0,
-            turbidityNtu: 15,
-          }));
+      toggleTaskCompleted: (taskId) => {
+        const target = get().tasks.find((t) => t.id === taskId);
+        const nextVal = target ? !target.completed : true;
+        set((state) => ({
+          tasks: state.tasks.map((t) => (t.id === taskId ? { ...t, completed: nextVal } : t)),
+        }));
+        fetch(`/api/tasks/${taskId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ completed: nextVal }),
+        }).catch(() => {});
+      },
 
-          const newPond: Pond = {
-            ...pondData,
-            id: newId,
-            telemetry: {
-              recordedAt: new Date().toISOString(),
-              ph: 7.2,
-              temperatureC: 28.0,
-              dissolvedOxygenMgL: 6.0,
-              turbidityNtu: 15,
-              ammoniaMgL: 0.02,
-              trend: {
-                ph: 'stable',
-                temperatureC: 'stable',
-                dissolvedOxygenMgL: 'stable',
-                turbidityNtu: 'stable',
-              },
-            },
-            telemetryHistory: defaultHistory,
-            harvest: {
-              estimatedBiomassKg: 0,
-              avgWeightG: 0,
-              targetSizeRangeG: '300-400g',
-              survivalRatePct: 0,
-              windowStart: '2027-02-01',
-              windowEnd: '2027-02-05',
-              readinessStatus: 'Belum Siap',
-              aiConfidencePct: 0,
-            },
-            feed: {
-              dailyTargetKg: 0,
-              realizedTodayKg: 0,
-              bsfMaggotSharePct: 0,
-              nextFeedTime: '16:30 WIB',
-            },
-          };
+      logFeedForPond: async (pondId, feedKg, feedType, notes) => {
+        const res = await fetch(`/api/ponds/${pondId}/feed`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ feedKg, feedType, notes }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error || 'Gagal mencatat pakan');
+        set((state) => ({
+          ponds: state.ponds.map((p) =>
+            p.id === pondId
+              ? {
+                  ...p,
+                  feed: {
+                    ...p.feed,
+                    realizedTodayKg: data.realizedTodayKg,
+                  },
+                }
+              : p
+          ),
+        }));
+      },
 
-          return {
-            ponds: [...state.ponds, newPond],
-          };
-        }),
+      createBsfBatch: async (input) => {
+        const res = await fetch('/api/bsf/batches', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.batch) throw new Error(data?.error || 'Gagal membuat batch BSF');
+        set((state) => ({ bsfBatches: [data.batch, ...state.bsfBatches] }));
+        return data.batch as BsfBatch;
+      },
 
-      linkVerifiedWasteToBsf: (batchId: string, contributionId: string, addedKg: number) =>
+      addPondDuringOnboarding: async (pondData) => {
+        const res = await fetch('/api/ponds', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(pondData),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.pond) throw new Error(data?.error || 'Gagal menambah kolam');
+        set((state) => ({ ponds: [...state.ponds, data.pond] }));
+        return data.pond as Pond;
+      },
+
+      linkVerifiedWasteToBsf: (batchId, contributionId, addedKg) =>
         set((state) => ({
           bsfBatches: state.bsfBatches.map((b) => {
             if (b.id !== batchId) return b;
@@ -219,43 +254,19 @@ export const useMitraStore = create<MitraStoreState>()(
           }),
         })),
 
-      allocateBsfToPond: (batchId: string, pondId: string, maggotKg: number) => {
-        const { bsfBatches, ponds, bsfFeedAllocations } = get();
-        const batch = bsfBatches.find((b) => b.id === batchId);
-        const pond = ponds.find((p) => p.id === pondId);
-
-        if (!batch || !pond) {
-          throw new Error('Batch atau Kolam tidak ditemukan');
-        }
-
-        const availableStock = batch.harvestedMaggotKg - batch.allocatedToFeedKg;
-        if (maggotKg <= 0 || maggotKg > availableStock) {
-          throw new Error('Stok maggot tidak mencukupi');
-        }
-
-        const allocationId = nextAvailableId(
-          'BFA',
-          bsfFeedAllocations.map((a) => a.id),
-          2,
-          4
-        );
-
-        const newAllocation: BsfFeedAllocation = {
-          id: allocationId,
-          batchId,
-          pondId,
-          pondName: pond.name,
-          maggotKg,
-          allocatedAt: new Date().toISOString(),
-        };
-
-        set({
-          bsfBatches: bsfBatches.map((b) =>
-            b.id === batchId
-              ? { ...b, allocatedToFeedKg: b.allocatedToFeedKg + maggotKg }
-              : b
+      allocateBsfToPond: async (batchId, pondId, maggotKg) => {
+        const res = await fetch('/api/bsf/allocate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ batchId, pondId, maggotKg }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.allocation) throw new Error(data?.error || 'Gagal alokasi maggot');
+        set((state) => ({
+          bsfBatches: state.bsfBatches.map((b) =>
+            b.id === batchId ? { ...b, allocatedToFeedKg: b.allocatedToFeedKg + maggotKg } : b
           ),
-          ponds: ponds.map((p) =>
+          ponds: state.ponds.map((p) =>
             p.id === pondId
               ? {
                   ...p,
@@ -266,48 +277,57 @@ export const useMitraStore = create<MitraStoreState>()(
                 }
               : p
           ),
-          bsfFeedAllocations: [...bsfFeedAllocations, newAllocation],
-        });
+          bsfFeedAllocations: [data.allocation, ...state.bsfFeedAllocations],
+        }));
       },
 
-      receiveAllocationOffer: (offer: SupplyAllocationOffer) =>
+      calibrateDevice: async (deviceId) => {
+        const res = await fetch(`/api/devices/${deviceId}/calibrate`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok || !data?.device) throw new Error(data?.error || 'Kalibrasi gagal');
+        set((state) => ({
+          devices: state.devices.map((d) => (d.id === deviceId ? data.device : d)),
+        }));
+      },
+
+      receiveAllocationOffer: (offer) =>
         set((state) => {
-          if (state.allocationOffers.some((o) => o.id === offer.id)) {
-            return state;
-          }
-          return {
-            allocationOffers: [offer, ...state.allocationOffers],
-          };
+          if (state.allocationOffers.some((o) => o.id === offer.id)) return state;
+          return { allocationOffers: [offer, ...state.allocationOffers] };
         }),
 
-      respondToAllocation: (offerId: string, accept: boolean) => {
-        const { allocationOffers } = get();
-        const offer = allocationOffers.find((o) => o.id === offerId);
-        if (!offer) return;
+      respondToAllocation: async (offerId, accept) => {
+        const res = await fetch(`/api/allocations/${offerId}/respond`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accept }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error || 'Gagal merespons penawaran');
 
-        set({
-          allocationOffers: allocationOffers.map((o) =>
+        const offer = get().allocationOffers.find((o) => o.id === offerId);
+        set((state) => ({
+          allocationOffers: state.allocationOffers.map((o) =>
             o.id === offerId ? { ...o, status: accept ? 'Diterima' : 'Ditolak' } : o
           ),
-        });
-
-        useB2BCartStore
-          .getState()
-          .updateOrderStatus(
-            offer.orderId,
-            accept ? 'Menunggu Panen' : 'Menunggu Alokasi'
-          );
+        }));
+        if (offer) {
+          useB2BCartStore
+            .getState()
+            .updateOrderStatus(offer.orderId, accept ? 'Menunggu Panen' : 'Menunggu Alokasi');
+        }
       },
 
-      resetMitraStore: () =>
+      clearMitraStore: () =>
         set({
-          farm: structuredClone(SEED_FARM),
-          ponds: structuredClone(SEED_PONDS),
-          tasks: structuredClone(SEED_TASKS),
-          devices: structuredClone(SEED_DEVICES),
-          bsfBatches: structuredClone(SEED_BSF_BATCHES),
-          bsfFeedAllocations: structuredClone(SEED_BSF_FEED_ALLOCATIONS),
-          allocationOffers: structuredClone(SEED_ALLOCATION_OFFERS),
+          farm: EMPTY_FARM,
+          ponds: [],
+          tasks: [],
+          devices: [],
+          bsfBatches: [],
+          bsfFeedAllocations: [],
+          allocationOffers: [],
+          hydratedFromServer: false,
         }),
     }),
     {

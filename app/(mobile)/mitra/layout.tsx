@@ -2,9 +2,7 @@
 
 import React, { Suspense, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useAuthStore } from '@/store/useAuthStore';
-import { getHomeRouteForUser } from '@/lib/routing';
-import { useHydrated } from '@/hooks/useHydrated';
+import { RoleGuard } from '@/components/shared/RoleGuard';
 import { MitraBottomNavbar } from '@/components/mitra/MitraBottomNavbar';
 
 export default function MitraLayout({
@@ -14,49 +12,32 @@ export default function MitraLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const currentUser = useAuthStore((s) => s.currentUser);
-  const quickLoginAsRole = useAuthStore((s) => s.quickLoginAsRole);
-  const mounted = useHydrated();
+  const isOnboarding = pathname.startsWith('/mitra/onboarding');
 
   useEffect(() => {
-    if (!mounted) return;
-
-    // In demo development mode, auto sign in if null
-    if (!currentUser) {
-      quickLoginAsRole('mitra');
-      return;
-    }
-
-    if (currentUser.role !== 'mitra') {
-      router.replace(getHomeRouteForUser(currentUser));
-      return;
-    }
-
-    if (!currentUser.partnerTokenVerified || (!currentUser.onboardingCompleted && !pathname.startsWith('/mitra/onboarding'))) {
-      useAuthStore.getState().completeMitraOnboarding();
-    }
-
     if (pathname === '/mitra') {
       router.replace('/mitra/dashboard');
     }
-  }, [currentUser, mounted, pathname, quickLoginAsRole, router]);
-
-  const isOnboarding = pathname.startsWith('/mitra/onboarding');
+  }, [pathname, router]);
 
   return (
-    <div className="min-h-screen bg-slate-100/80 flex justify-center">
-      <div className={`w-full max-w-[420px] bg-[#f8fafc] min-h-screen flex flex-col relative shadow-xl shadow-slate-200/50 ${isOnboarding ? '' : 'pb-24'}`}>
-        <main className="flex-1 flex flex-col">
-          <Suspense fallback={null}>
-            {children}
-          </Suspense>
-        </main>
-        {!isOnboarding && (
-          <Suspense fallback={null}>
-            <MitraBottomNavbar />
-          </Suspense>
-        )}
+    <RoleGuard allowedRole="mitra" allowUnonboardedMitra={isOnboarding}>
+      <div className="min-h-screen bg-[#f1f5f9] flex justify-center">
+        <div
+          className={`w-full max-w-[390px] bg-[#f8fafc] min-h-screen flex flex-col relative shadow-[0px_4px_16px_0px_rgba(15,23,42,0.05)] border-x border-[#e2e8f0] ${
+            isOnboarding ? '' : 'pb-[72px]'
+          }`}
+        >
+          <main className="flex-1 flex flex-col">
+            <Suspense fallback={null}>{children}</Suspense>
+          </main>
+          {!isOnboarding && (
+            <Suspense fallback={null}>
+              <MitraBottomNavbar />
+            </Suspense>
+          )}
+        </div>
       </div>
-    </div>
+    </RoleGuard>
   );
 }

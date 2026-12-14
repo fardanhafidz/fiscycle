@@ -73,25 +73,25 @@ export default function HalamanAwal() {
       {/* Welcome Actions (Masuk & Daftar) */}
       <div
         className="w-full px-5 -mt-11 z-20 flex flex-col gap-3"
-        data-node-id="9:2541"
+        data-node-id="437:1136"
         data-name="Welcome actions"
       >
         {/* Tombol Masuk */}
         <Link
           href="/auth/login"
-          className="bg-[#0f766e] border border-[#0f766e] flex flex-col gap-1 h-16 items-center justify-center rounded-[7px] shrink-0 text-white w-full transition-all duration-150 hover:bg-[#0c635c] active:scale-[0.99] shadow-sm cursor-pointer"
-          data-node-id="9:2542"
+          className="bg-[#00629b] flex flex-col gap-1 h-16 items-center justify-center rounded-[12px] shrink-0 text-white w-full transition-all duration-150 hover:bg-[#004f7d] active:scale-[0.99] shadow-sm cursor-pointer"
+          data-node-id="437:1137"
           data-name="Button Masuk"
         >
           <span
             className="font-bold text-[16px] leading-none"
-            data-node-id="9:2543"
+            data-node-id="437:1138"
           >
             Masuk
           </span>
           <span
             className="font-normal text-[12px] leading-none text-white/95"
-            data-node-id="9:2544"
+            data-node-id="437:1139"
           >
             Saya sudah punya akun Fiscycle
           </span>
@@ -100,19 +100,19 @@ export default function HalamanAwal() {
         {/* Tombol Daftar */}
         <Link
           href="/auth/register"
-          className="bg-white border border-[#0f766e] flex flex-col gap-1 h-16 items-center justify-center rounded-[7px] shrink-0 text-[#0f766e] w-full transition-all duration-150 hover:bg-[#edfcf8] active:scale-[0.99] shadow-sm cursor-pointer"
-          data-node-id="9:2545"
+          className="bg-[#f4f7fa] flex flex-col gap-1 h-16 items-center justify-center rounded-[12px] shrink-0 text-[#00629b] w-full transition-all duration-150 hover:bg-[#ebf2f7] active:scale-[0.99] cursor-pointer"
+          data-node-id="437:1140"
           data-name="Button Daftar"
         >
           <span
             className="font-bold text-[16px] leading-none"
-            data-node-id="9:2546"
+            data-node-id="437:1141"
           >
             Daftar
           </span>
           <span
-            className="font-normal text-[12px] leading-none text-[#0f766e]/95"
-            data-node-id="9:2547"
+            className="font-normal text-[12px] leading-none text-[#00629b]/90"
+            data-node-id="437:1142"
           >
             Saya baru menggunakan Fiscycle
           </span>
@@ -122,21 +122,21 @@ export default function HalamanAwal() {
       {/* 3 Core Value / Benefits */}
       <div
         className="w-full px-4 mt-7 pb-8 grid grid-cols-3 gap-2 items-start"
-        data-node-id="9:2548"
+        data-node-id="437:1143"
         data-name="Benefits"
       >
         {/* Benefit 1: Kelola Tambak */}
         <div
           className="flex flex-col gap-3 items-center text-center w-full"
-          data-node-id="9:2549"
+          data-node-id="437:1144"
           data-name="Benefit"
         >
           <div
-            className="bg-[#ccfbf1] flex items-center justify-center rounded-full shrink-0 size-[53px]"
-            data-node-id="9:2550"
+            className="bg-[#f4f7fa] flex items-center justify-center rounded-[14px] shrink-0 size-[53px]"
+            data-node-id="437:1145"
             data-name="Benefit icon"
           >
-            <div className="relative size-[27px]" data-node-id="9:2813">
+            <div className="relative size-[27px]" data-node-id="437:1146">
               <Image
                 src="/images/icon-sprout.svg"
                 alt="Kelola Tambak"
@@ -147,8 +147,8 @@ export default function HalamanAwal() {
             </div>
           </div>
           <div
-            className="text-[#0f766e] text-[11.5px] leading-[1.35] font-normal"
-            data-node-id="9:2552"
+            className="text-[#64748b] text-[11.5px] leading-[1.35] font-normal"
+            data-node-id="437:1148"
           >
             <p className="m-0">Kelola Tambak</p>
             <p className="m-0">lebih mudah</p>
@@ -158,15 +158,15 @@ export default function HalamanAwal() {
         {/* Benefit 2: Akses Pasar */}
         <div
           className="flex flex-col gap-3 items-center text-center w-full"
-          data-node-id="9:2553"
+          data-node-id="437:1149"
           data-name="Benefit"
         >
           <div
-            className="bg-[#ccfbf1] flex items-center justify-center rounded-full shrink-0 size-[53px]"
-            data-node-id="9:2554"
+            className="bg-[#f4f7fa] flex items-center justify-center rounded-[14px] shrink-0 size-[53px]"
+            data-node-id="437:1150"
             data-name="Benefit icon"
           >
-            <div className="relative size-[27px]" data-node-id="9:2816">
+            <div className="relative size-[27px]" data-node-id="437:1151">
               <Image
                 src="/images/icon-store.svg"
                 alt="Akses pasar"
@@ -177,8 +177,8 @@ export default function HalamanAwal() {
             </div>
           </div>
           <div
-            className="text-[#0f766e] text-[11.5px] leading-[1.35] font-normal"
-            data-node-id="9:2556"
+            className="text-[#64748b] text-[11.5px] leading-[1.35] font-normal"
+            data-node-id="437:1153"
           >
             <p className="m-0">Akses pasar</p>
             <p className="m-0">lebih luas</p>
@@ -188,15 +188,15 @@ export default function HalamanAwal() {
         {/* Benefit 3: Dukung Ekosistem */}
         <div
           className="flex flex-col gap-3 items-center text-center w-full"
-          data-node-id="9:2557"
+          data-node-id="437:1154"
           data-name="Benefit"
         >
           <div
-            className="bg-[#ccfbf1] flex items-center justify-center rounded-full shrink-0 size-[53px]"
-            data-node-id="9:2558"
+            className="bg-[#ecfdf5] flex items-center justify-center rounded-[14px] shrink-0 size-[53px]"
+            data-node-id="437:1155"
             data-name="Benefit icon"
           >
-            <div className="relative size-[27px]" data-node-id="9:2819">
+            <div className="relative size-[27px]" data-node-id="437:1156">
               <Image
                 src="/images/icon-recycle.svg"
                 alt="Dukung ekosistem berkelanjutan"
@@ -207,8 +207,8 @@ export default function HalamanAwal() {
             </div>
           </div>
           <div
-            className="text-[#0f766e] text-[11.5px] leading-[1.35] font-normal"
-            data-node-id="9:2560"
+            className="text-[#64748b] text-[11.5px] leading-[1.35] font-normal"
+            data-node-id="437:1158"
           >
             <p className="m-0">Dukung</p>
             <p className="m-0">ekosistem berkelanjutan</p>

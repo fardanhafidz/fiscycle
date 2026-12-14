@@ -1,28 +1,28 @@
 @import "tailwindcss";
 
 :root {
-  --radius: 1.5rem; /* 24px rounded-3xl default squircle */
+  --radius: 1rem; /* 16px rounded-2xl Figma Main default */
   --background: #ffffff;
-  --foreground: #173251;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #173251;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #173251;
-  --brand-navy: #1a365d;
-  --brand-teal: #00b4d8;
+  --popover-foreground: #0f172a;
+  --brand-navy: #0f172a;
+  --brand-teal: #0d9488;
   --primary: #00629b;
   --primary-foreground: #ffffff;
-  --secondary: #e2f3fc;
-  --secondary-foreground: #00629b;
-  --muted: #f3f9fc;
-  --muted-foreground: #8192a5;
-  --accent: #e2f3fc;
-  --accent-foreground: #173251;
-  --destructive: #f34860;
+  --secondary: #ebf5fa;
+  --secondary-foreground: #0c6b98;
+  --muted: #f4f7fa;
+  --muted-foreground: #64748b;
+  --accent: #e6f7f4;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --border: #e7eff4;
-  --input: #e1e7ec;
-  --ring: #00b4d8;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #0c6b98;
 }
 
 @theme inline {
@@ -49,46 +49,47 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* Fiscycle Brand Tokens */
-  --color-brand-navy: #1a365d;
-  --color-brand-teal: #00b4d8;
-  --color-ink: #173251;
-  --color-ink-secondary: #283d55;
-  --color-canvas: #f3f9fc;
-  --color-primary-soft: #e2f3fc;
-  --color-auth-teal: #0f766e;
-  --color-selected: #edfcf8;
-  --color-selected-border: #a5e5d8;
+  /* Fiscycle Brand Tokens (Main 437:976) */
+  --color-brand-navy: #0f172a;
+  --color-brand-marine: #0c6b98;
+  --color-brand-teal: #0d9488;
+  --color-ink: #0f172a;
+  --color-ink-secondary: #64748b;
+  --color-canvas: #f8fafc;
+  --color-primary-soft: #ebf5fa;
+  --color-auth-teal: #0d9488;
+  --color-mint-tint: #e6f7f4;
+  --color-selected: #ecfdf5;
+  --color-selected-border: #69caaa;
 
   /* Semantic Status Tokens */
-  --color-success: #14b97c;
-  --color-success-soft: #e5f8ef;
-  --color-success-border: #a7f3d0;
-  --color-warning: #f69b23;
-  --color-warning-soft: #fff3df;
-  --color-warning-border: #fde68a;
-  --color-danger: #f34860;
-  --color-danger-soft: #fdebea;
-  --color-danger-border: #fecdd3;
-  --color-violet: #9857e8;
-  --color-violet-soft: #f3eaff;
+  --color-success: #0d9488;
+  --color-success-soft: #e6f7f4;
+  --color-success-border: #69caaa;
+  --color-warning: #d97706;
+  --color-warning-soft: #fef3c7;
+  --color-warning-border: #fcd34d;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fee2e2;
+  --color-danger-border: #fecaca;
+  --color-violet: #7c3aed;
+  --color-violet-soft: #f3e8ff;
   --color-violet-border: #ddd6fe;
-  --color-info: #00629b;
-  --color-info-soft: #e2f3fc;
+  --color-info: #0c6b98;
+  --color-info-soft: #ebf5fa;
   --color-info-border: #bae6fd;
-  --color-border-subtle: #e7eff4;
-  --color-border-input: #e1e7ec;
+  --color-border-subtle: #e2e8f0;
+  --color-border-input: #e2e8f0;
 }
 
 @layer base {
   body {
-    @apply bg-canvas text-ink antialiased;
+    @apply bg-[#f8fafc] text-[#0f172a] antialiased;
   }
 }
 
 @utility glass-surface {
-  background-color: rgb(255 255 255 / 0.7);
-  backdrop-filter: blur(24px);
-  border: 1px solid rgb(255 255 255 / 0.4);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
 }
