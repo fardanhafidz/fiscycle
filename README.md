@@ -173,26 +173,26 @@ Aplikasi berjalan di [http://localhost:3000](http://localhost:3000). Perintah ve
 
 Password default seluruh akun seeder: **`fiscycle123`**
 
-| Role | Email | Password | Nama | UUID | Redirect Login |
-|---|---|---|---|---|---|
-| `mitra` | `mitra@fiscycle.com` | `fiscycle123` | Budi Santoso (Mitra) | `00000000-0000-4000-8000-000000000001` | `/mitra/dashboard` |
-| `b2b` | `b2b@fiscycle.com` | `fiscycle123` | Hendro Wijaya (B2B) | `00000000-0000-4000-8000-000000000002` | `/b2b/dashboard` |
-| `b2c` | `b2c@fiscycle.com` | `fiscycle123` | Sari Wulandari (B2C) | `00000000-0000-4000-8000-000000000003` | `/b2c/marketplace` |
-| `admin` | `admin@fiscycle.com` | `fiscycle123` | Andi Pratama (Admin) | `00000000-0000-4000-8000-000000000004` | `/admin/dashboard` |
+| Role | Email | Password | Nama | Redirect Login |
+|---|---|---|---|---|
+| `mitra` | `mitra@fiscycle.com` | `fiscycle123` | Budi Santoso (Mitra) | `/mitra/dashboard` |
+| `b2b` | `b2b@fiscycle.com` | `fiscycle123` | Hendro Wijaya (B2B) | `/b2b/dashboard` |
+| `b2c` | `b2c@fiscycle.com` | `fiscycle123` | Sari Wulandari (B2C) | `/b2c/marketplace` |
+| `admin` | `admin@fiscycle.com` | `fiscycle123` | Andi Pratama (Admin) | `/admin/dashboard` |
 
 Akun `mitra@fiscycle.com` otomatis terhubung ke **9 kolam hardware IoT real**:
 
-| # | Nama Kolam | Grup Lokasi | Sumber | Tabel / Path Resource | `source_pool_id` |
-|---|---|---|---|---|---|
-| 1 | `Kolam B40 1` | `b40` | `supabase` | `automatic_pool` | `catfish_auto` |
-| 2 | `Kolam B40 2` | `b40` | `supabase` | `control_pool` | `catfish_control` |
-| 3 | `Trubus Jaya 1` | `trubus` | `firebase` | `smart_aquaculture/kolam_01` | — |
-| 4 | `Trubus Jaya 2` | `trubus` | `firebase` | `smart_aquaculture/kolam_02` | — |
-| 5 | `Trubus Jaya 3` | `trubus` | `firebase` | `smart_aquaculture/kolam_03` | — |
-| 6 | `Ponorogo 1` | `ponorogo` | `firebase` | `smart_aquaculture/ponorogo_01` | — |
-| 7 | `Ponorogo 2` | `ponorogo` | `firebase` | `smart_aquaculture/ponorogo_02` | — |
-| 8 | `Kolam Ponorogo 3` | `ponorogo` | `supabase` | `ponorogo_3` | `ponorogo_3` |
-| 9 | `Kolam Ponorogo 4` | `ponorogo` | `supabase` | `ponorogo_4` | `ponorogo_4` |
+| # | Nama Kolam | Grup Lokasi | Platform Sumber |
+|---|---|---|---|
+| 1 | `Kolam B40 1` | `b40` | `supabase` |
+| 2 | `Kolam B40 2` | `b40` | `supabase` |
+| 3 | `Trubus Jaya 1` | `trubus` | `firebase` |
+| 4 | `Trubus Jaya 2` | `trubus` | `firebase` |
+| 5 | `Trubus Jaya 3` | `trubus` | `firebase` |
+| 6 | `Ponorogo 1` | `ponorogo` | `firebase` |
+| 7 | `Ponorogo 2` | `ponorogo` | `firebase` |
+| 8 | `Kolam Ponorogo 3` | `ponorogo` | `supabase` |
+| 9 | `Kolam Ponorogo 4` | `ponorogo` | `supabase` |
 
 *(Alur deployment: commit di `master`, lalu merge ke branch `prod` untuk memicu production build di Vercel.)*
 
@@ -210,6 +210,14 @@ Akun `mitra@fiscycle.com` otomatis terhubung ke **9 kolam hardware IoT real**:
 - [Daftar Tugas & Slicing Tracker (`.specs/tasks.md`)](.specs/tasks.md) • [Slicing Tracker](.specs/slicing_tracker.md) • [Revisions](.specs/revisions.md)
 - [Skema Database SQL (`db/schema.sql`)](db/schema.sql) • [SQL Seeder (`db/seed.sql`)](db/seed.sql)
 
-### Kredit
+### Kredit & Kolaborasi
 
-Dikembangkan oleh **Tim Fiscycle** — kolaborasi tim *Software Engineering*, *AI/Data*, dan *Hardware IoT Akuakultur* untuk ekosistem perikanan sirkular berkelanjutan.
+Proyek ini dibangun atas kolaborasi:
+
+- **Tim Fiscycle** — Pengembangan platform web PWA, backend API, integrasi AI, dan arsitektur ekonomi sirkular.
+- **Lelego** — Kolaborasi pengembangan ekosistem akuakultur cerdas.
+- **HIVITS** — Dukungan teknologi dan inovasi perangkat keras lapangan.
+- **Tim Riset Institut Teknologi Sepuluh Nopember (ITS)** — Riset, validasi teknis, dan pengembangan sistem akuakultur & IoT.
+- **Mitra Tambak di Jawa Timur** — Mitra petambak lapangan (*B40, Trubus Jaya, Ponorogo*) atas penyediaan data kolam real-time dan validasi operasional budidaya.
+
+Tertarik untuk berkontribusi, berkolaborasi, atau melakukan integrasi lebih lanjut? Silakan hubungi **Fardan Hafidz** melalui email: [muhfardanhafidz@gmail.com](mailto:muhfardanhafidz@gmail.com).
