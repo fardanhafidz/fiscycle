@@ -1,9 +1,11 @@
-const CACHE_NAME = 'fiscycle-pwa-v1';
+const CACHE_NAME = 'fiscycle-pwa-v2';
 const PRECACHE_URLS = [
   '/offline.html',
   '/manifest.json',
   '/icons/icon-192.png',
+  '/icons/icon-192-maskable.png',
   '/icons/icon-512.png',
+  '/icons/icon-512-maskable.png',
 ];
 
 self.addEventListener('install', (event) => {

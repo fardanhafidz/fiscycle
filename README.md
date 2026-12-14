@@ -212,12 +212,6 @@ Akun `mitra@fiscycle.com` otomatis terhubung ke **9 kolam hardware IoT real**:
 
 ### Kredit & Kolaborasi
 
-Proyek ini dibangun atas kolaborasi:
+Proyek ini terwujud berkat kolaborasi erat antara **Tim Fiscycle**, **Lelego**, **HIVITS**, **Tim Riset Institut Teknologi Sepuluh Nopember (ITS)**, serta para **Mitra Tambak di Jawa Timur**.
 
-- **Tim Fiscycle** — Pengembangan platform web PWA, backend API, integrasi AI, dan arsitektur ekonomi sirkular.
-- **Lelego** — Kolaborasi pengembangan ekosistem akuakultur cerdas.
-- **HIVITS** — Dukungan teknologi dan inovasi perangkat keras lapangan.
-- **Tim Riset Institut Teknologi Sepuluh Nopember (ITS)** — Riset, validasi teknis, dan pengembangan sistem akuakultur & IoT.
-- **Mitra Tambak di Jawa Timur** — Mitra petambak lapangan (*B40, Trubus Jaya, Ponorogo*) atas penyediaan data kolam real-time dan validasi operasional budidaya.
-
-Tertarik untuk berkontribusi, berkolaborasi, atau melakukan integrasi lebih lanjut? Silakan hubungi **Fardan Hafidz** melalui email: [muhfardanhafidz@gmail.com](mailto:muhfardanhafidz@gmail.com).
+Tertarik untuk berkontribusi, berkolaborasi, atau melakukan integrasi lebih lanjut? Silakan hubungi **Fardan Hafidz** melalui [email](mailto:muhfardanhafidz@gmail.com).
