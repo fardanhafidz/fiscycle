@@ -43,12 +43,14 @@ export interface SupplyMatchResponse {
 export interface BsfForecastResponse {
   ok: boolean;
   mode: string;
+  domain?: string;
+  model?: string;
   result?: {
-    predictedBiomassKg?: number;
-    recommendedDailyFeedKg?: number;
-    feedConversionRatio?: number;
-    harvestReadinessDays?: number;
-    analysisText?: string;
+    predicted_weight_mg?: number;
+    lower_bound_mg?: number | null;
+    upper_bound_mg?: number | null;
+    bioconversion_efficiency_pct?: number;
+    recommended_feed_ratio?: string;
     [key: string]: unknown;
   };
   [key: string]: unknown;
@@ -56,31 +58,26 @@ export interface BsfForecastResponse {
 
 export interface PondTelemetryResponse {
   ok: boolean;
-  pondId?: string;
-  pondName?: string;
-  status?: PondStatus;
-  telemetry?: WaterTelemetry;
-  thresholds?: Record<string, { min?: number; max?: number; optimal?: string }>;
-  devices?: IoTDevice[];
-  ponds?: Array<{
-    pondId: string;
-    pondName: string;
-    species: string;
-    status: PondStatus;
-    telemetry: WaterTelemetry;
-    devicesCount: number;
+  pools?: Array<{
+    poolId: string;
+    name: string;
+    locationGroup: string | null;
+    sourceType: 'supabase' | 'firebase' | 'manual';
+    status: 'safe' | 'warning' | 'offline';
+    issues: string[];
+    latest: {
+      poolId: string;
+      timestamp: string | null;
+      ph: number | null;
+      tds: number | null;
+      temperature: number | null;
+      turbidity: number | null;
+    } | null;
   }>;
+  devices?: IoTDevice[];
 }
 
-/**
- * Centralized typed AI & IoT client.
- * Connects to Next.js API route handlers which bridge to live FastAPI / external AI microservices
- * with graceful deterministic fallback.
- */
 export const FiscycleAiClient = {
-  /**
-   * Check status and latency of the AI service.
-   */
   async checkHealth(): Promise<AiHealthResponse> {
     try {
       const res = await fetch('/api/ai/bridge', {
@@ -96,9 +93,6 @@ export const FiscycleAiClient = {
     }
   },
 
-  /**
-   * Fetch pond water quality analysis and AI health recommendation.
-   */
   async fetchWaterAnalysis(pondId: string): Promise<WaterAnalysisResponse> {
     const res = await fetch(`/api/ai/recommend/${pondId}`, {
       headers: { Accept: 'application/json' },
@@ -109,9 +103,6 @@ export const FiscycleAiClient = {
     return await res.json();
   },
 
-  /**
-   * Fetch AI supply-demand matching recommendations for a given B2B order.
-   */
   async fetchSupplyMatching(
     orderOrId: string | Partial<FishOrder>
   ): Promise<SupplyMatchResponse> {
@@ -132,9 +123,6 @@ export const FiscycleAiClient = {
     return await res.json();
   },
 
-  /**
-   * Fetch BSF bioconversion forecast and feeding optimization.
-   */
   async fetchBsfForecast(payload: Record<string, unknown>): Promise<BsfForecastResponse> {
     const res = await fetch('/api/ai/bridge', {
       method: 'POST',
@@ -151,43 +139,14 @@ export const FiscycleAiClient = {
     return await res.json();
   },
 
-  /**
-   * Fetch current pond IoT telemetry and sensor status.
-   */
-  async fetchTelemetry(pondId?: string): Promise<PondTelemetryResponse> {
-    const url = pondId
-      ? `/api/iot/telemetry?pondId=${encodeURIComponent(pondId)}`
-      : '/api/iot/telemetry';
-
-    const res = await fetch(url, {
+  async fetchTelemetry(): Promise<PondTelemetryResponse> {
+    const res = await fetch('/api/pools/telemetry', {
       headers: { Accept: 'application/json' },
+      cache: 'no-store',
     });
 
     if (!res.ok) {
       throw new Error(`Gagal memuat telemetri IoT (HTTP ${res.status})`);
-    }
-    return await res.json();
-  },
-
-  /**
-   * Submit live IoT telemetry readings.
-   */
-  async postTelemetry(payload: {
-    pondId: string;
-    ph?: number;
-    temperatureC?: number;
-    dissolvedOxygenMgL?: number;
-    turbidityNtu?: number;
-    ammoniaMgL?: number;
-  }) {
-    const res = await fetch('/api/iot/telemetry', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) {
-      throw new Error(`Gagal mengirim telemetri IoT (HTTP ${res.status})`);
     }
     return await res.json();
   },

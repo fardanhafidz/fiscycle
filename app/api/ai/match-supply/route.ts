@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { SEED_ORDERS, SEED_PONDS, SEED_FARM } from '@/mocks/seed';
 import { rankPondsForOrder } from '@/lib/matching';
-import type { FishOrder } from '@/lib/types';
-
-const AI_URL = process.env.FISCYCLE_AI_URL || 'http://127.0.0.1:8000';
+import { getDb } from '@/lib/server/db';
+import { mapFarmRow, mapOrderRow, mapPoolRowToPond } from '@/lib/server/mappers';
+import type { PoolRow } from '@/lib/server/pools/registry';
+import type { Farm, FishOrder } from '@/lib/types';
 
 interface MatchSupplyRequestBody {
   orderId?: string;
@@ -15,91 +15,100 @@ export async function POST(req: NextRequest) {
   try {
     body = (await req.json()) as MatchSupplyRequestBody;
   } catch {
-    // If empty body, fall back to default pending order
+    // Allow empty body
   }
 
-  const { orderId, order: customOrder } = body;
-
-  // Determine target order
-  let targetOrder: FishOrder | undefined;
-
-  if (orderId) {
-    targetOrder = SEED_ORDERS.find(
-      (o) => o.id.toUpperCase() === orderId.toUpperCase()
-    );
-  }
-
-  if (!targetOrder && customOrder) {
-    const baseOrder = SEED_ORDERS[0];
-    const qty = customOrder.quantityKg ?? 500;
-    const price = customOrder.pricePerKgIdr ?? 32000;
-    const subtotal = qty * price;
-
-    targetOrder = {
-      ...baseOrder,
-      ...customOrder,
-      id: customOrder.id || 'ORD-CUSTOM',
-      buyerUserId: customOrder.buyerUserId || 'USR-B2B-01',
-      buyerName: customOrder.buyerName || 'ABC Restaurant',
-      buyerChannel: customOrder.buyerChannel || 'b2b',
-      species: customOrder.species || 'Nila',
-      sizeGradeLabel: customOrder.sizeGradeLabel || '300-400g/ekor',
-      quantityKg: qty,
-      pricePerKgIdr: price,
-      subtotalIdr: subtotal,
-      totalIdr: subtotal,
-      deliveryAddress: customOrder.deliveryAddress || 'Jl. Basuki Rahmat No. 45, Surabaya',
-      deliveryDate: customOrder.deliveryDate || '2026-11-16',
-      status: customOrder.status || 'Menunggu Alokasi',
-    };
-  }
-
-  // Fallback to Golden Thread order ORD-0241 or first pending B2B order
-  if (!targetOrder) {
-    targetOrder =
-      SEED_ORDERS.find((o) => o.id === 'ORD-0241') ||
-      SEED_ORDERS.find((o) => o.buyerChannel === 'b2b') ||
-      SEED_ORDERS[0];
-  }
-
-  // 1. Try forwarding to external AI backend
   try {
-    const upstreamRes = await fetch(`${AI_URL}/api/v1/match-supply`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ order: targetOrder }),
-      signal: AbortSignal.timeout(1500),
-    });
+    const sql = getDb();
+    const [orderRows, poolRows, farmRows] = await Promise.all([
+      sql`SELECT * FROM orders ORDER BY created_at DESC`,
+      sql`SELECT * FROM pools WHERE is_active = TRUE ORDER BY created_at ASC`,
+      sql`SELECT * FROM farms ORDER BY created_at ASC`,
+    ]);
 
-    if (upstreamRes.ok) {
-      const data = await upstreamRes.json();
+    const orders = orderRows.map((r) => mapOrderRow(r, []));
+    const ponds = (poolRows as PoolRow[]).map(mapPoolRowToPond);
+    const farms = farmRows.map(mapFarmRow);
+    const primaryFarm: Farm = farms[0] ?? {
+      id: 'FARM-0028',
+      partnerToken: 'FSC-FARM-0028',
+      name: 'Tambak Mitra Fiscycle',
+      ownerUserId: '',
+      city: 'Lamongan',
+      province: 'Jawa Timur',
+      totalAreaM2: 0,
+      sensorLastSyncedText: 'Terhubung',
+    };
+
+    let targetOrder: FishOrder | undefined;
+    if (body.orderId) {
+      targetOrder = orders.find((o) => o.id.toUpperCase() === body.orderId!.toUpperCase());
+    }
+
+    if (!targetOrder && body.order) {
+      const qty = body.order.quantityKg ?? 300;
+      const price = body.order.pricePerKgIdr ?? 32000;
+      const subtotal = qty * price;
+      targetOrder = {
+        id: body.order.id || 'ORD-CUSTOM',
+        buyerUserId: body.order.buyerUserId || '',
+        buyerName: body.order.buyerName || 'Pembeli B2B',
+        buyerChannel: body.order.buyerChannel || 'b2b',
+        species: body.order.species || 'Nila',
+        sizeGradeLabel: body.order.sizeGradeLabel || '300-400g/ekor',
+        quantityKg: qty,
+        pricePerKgIdr: price,
+        frequency: body.order.frequency || 'Sekali',
+        fulfilmentType: body.order.fulfilmentType || 'Antar Kurir Fiscycle',
+        deliveryDate: body.order.deliveryDate || new Date(Date.now() + 3 * 86400_000).toISOString().slice(0, 10),
+        deliveryAddress: body.order.deliveryAddress || 'Surabaya',
+        subtotalIdr: subtotal,
+        shippingIdr: 250000,
+        pointsRedeemed: 0,
+        discountIdr: 0,
+        totalIdr: subtotal + 250000,
+        status: body.order.status || 'Menunggu Alokasi',
+        allocationIds: [],
+        createdAt: new Date().toISOString(),
+      };
+    }
+
+    if (!targetOrder) {
+      targetOrder =
+        orders.find((o) => o.status === 'Menunggu Alokasi' && o.buyerChannel === 'b2b') ||
+        orders.find((o) => o.buyerChannel === 'b2b') ||
+        orders[0];
+    }
+
+    if (!targetOrder) {
       return NextResponse.json({
         ok: true,
-        mode: 'LIVE_FASTAPI',
-        orderId: targetOrder.id,
-        ...data,
+        mode: 'DETERMINISTIC_FALLBACK',
+        orderId: '',
+        topMatch: null,
+        recommendations: [],
       });
     }
-  } catch {
-    // Upstream not reached -> continue to deterministic fallback
+
+    const rankedSuggestions = rankPondsForOrder(targetOrder, ponds, primaryFarm);
+
+    return NextResponse.json({
+      ok: true,
+      mode: 'DETERMINISTIC_FALLBACK',
+      orderId: targetOrder.id,
+      order: {
+        id: targetOrder.id,
+        buyerName: targetOrder.buyerName,
+        species: targetOrder.species,
+        sizeGradeLabel: targetOrder.sizeGradeLabel,
+        quantityKg: targetOrder.quantityKg,
+        deliveryDate: targetOrder.deliveryDate,
+      },
+      topMatch: rankedSuggestions[0] ?? null,
+      recommendations: rankedSuggestions,
+    });
+  } catch (error) {
+    console.error('Match supply gagal', error);
+    return NextResponse.json({ ok: false, error: 'Gagal menghitung rekomendasi alokasi pasokan' }, { status: 500 });
   }
-
-  // 2. Deterministic AI Matching Fallback
-  const rankedSuggestions = rankPondsForOrder(targetOrder, SEED_PONDS, SEED_FARM);
-
-  return NextResponse.json({
-    ok: true,
-    mode: 'DETERMINISTIC_FALLBACK',
-    orderId: targetOrder.id,
-    order: {
-      id: targetOrder.id,
-      buyerName: targetOrder.buyerName,
-      species: targetOrder.species,
-      sizeGradeLabel: targetOrder.sizeGradeLabel,
-      quantityKg: targetOrder.quantityKg,
-      deliveryDate: targetOrder.deliveryDate,
-    },
-    topMatch: rankedSuggestions[0] ?? null,
-    recommendations: rankedSuggestions,
-  });
 }

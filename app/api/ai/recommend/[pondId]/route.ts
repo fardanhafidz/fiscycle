@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { SEED_PONDS } from '@/mocks/seed';
-import { derivePondStatus } from '@/lib/telemetry';
+import { getDb } from '@/lib/server/db';
+import { mapPoolRowToPond } from '@/lib/server/mappers';
+import { getPoolById } from '@/lib/server/pools/registry';
+import { getPoolTelemetry } from '@/lib/server/pools/service';
+import { mergeTelemetryIntoPond } from '@/lib/sensorPonds';
 
 const AI_URL = process.env.FISCYCLE_AI_URL || 'http://127.0.0.1:8000';
 const AI_TOKEN = process.env.FISCYCLE_AI_TOKEN || '';
@@ -10,41 +13,49 @@ function toNaiveWibIso(date = new Date()): string {
   return new Date(wibMs).toISOString().slice(0, 19);
 }
 
+async function logAiInference(domain: string, mode: string, reqPayload: unknown, resPayload: unknown) {
+  try {
+    if (!process.env.DATABASE_URL) return;
+    const sql = getDb();
+    await sql`
+      INSERT INTO ai_inference_logs (domain, execution_mode, request_payload, response_payload)
+      VALUES (${domain}, ${mode}, ${JSON.stringify(reqPayload)}::jsonb, ${JSON.stringify(resPayload)}::jsonb)
+    `;
+  } catch {
+    // Non-blocking audit log
+  }
+}
+
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ pondId: string }> }
 ) {
   const { pondId } = await context.params;
-  const normalizedId = pondId.toUpperCase();
+  const poolRow = await getPoolById(pondId);
 
-  const pond = SEED_PONDS.find(
-    (p) =>
-      p.id.toUpperCase() === normalizedId ||
-      p.id.replace('-', '').toUpperCase() === normalizedId.replace('-', '')
-  );
-
-  if (!pond) {
+  if (!poolRow) {
     return NextResponse.json(
-      {
-        ok: false,
-        error: `Kolam dengan ID '${pondId}' tidak ditemukan.`,
-        availablePonds: SEED_PONDS.map((p) => p.id),
-      },
+      { ok: false, error: `Kolam dengan ID '${pondId}' tidak ditemukan.` },
       { status: 404 }
     );
   }
 
+  const basePond = mapPoolRowToPond(poolRow);
+  const liveTelemetry = await getPoolTelemetry(poolRow);
+  const pond = mergeTelemetryIntoPond(basePond, liveTelemetry);
+
   const url = new URL(req.url);
-  const ph = Number(url.searchParams.get('ph') ?? pond.telemetry.ph);
-  const temperatureC = Number(
-    url.searchParams.get('temperatureC') ?? pond.telemetry.temperatureC
-  );
-  const turbidityNtu = Number(
-    url.searchParams.get('turbidityNtu') ?? pond.telemetry.turbidityNtu
-  );
-  const dissolvedOxygenMgL = Number(
-    url.searchParams.get('doMgL') ?? pond.telemetry.dissolvedOxygenMgL
-  );
+  const parseParam = (name: string, fallback: number | null) => {
+    const raw = url.searchParams.get(name);
+    if (raw === null || raw === '') return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  };
+
+  const ph = parseParam('ph', pond.telemetry.ph);
+  const temperatureC = parseParam('temperatureC', pond.telemetry.temperatureC);
+  const turbidityNtu = parseParam('turbidityNtu', pond.telemetry.turbidityNtu);
+  const dissolvedOxygenMgL = parseParam('doMgL', pond.telemetry.dissolvedOxygenMgL);
 
   const telemetry = {
     ...pond.telemetry,
@@ -53,59 +64,82 @@ export async function GET(
     turbidityNtu,
     dissolvedOxygenMgL,
   };
-  const derivedStatus = derivePondStatus(telemetry);
+
+  const phBase = ph ?? 7.2;
+  const tempBase = temperatureC ?? 28.5;
+  const ntuBase = turbidityNtu ?? 5.0;
 
   const fallbackForecasts = [
     {
       horizon_minutes: 30,
-      ph: Number((ph - 0.03).toFixed(2)),
-      temperature_c: Number((temperatureC + 0.1).toFixed(2)),
-      turbidity_ntu: Number((turbidityNtu + 0.6).toFixed(1)),
+      ph: Number((phBase - 0.02).toFixed(2)),
+      temperature_c: Number((tempBase + 0.1).toFixed(1)),
+      turbidity_ntu: Number((ntuBase + 0.3).toFixed(1)),
     },
     {
       horizon_minutes: 60,
-      ph: Number((ph - 0.05).toFixed(2)),
-      temperature_c: Number((temperatureC + 0.2).toFixed(2)),
-      turbidity_ntu: Number((turbidityNtu + 1.2).toFixed(1)),
+      ph: Number((phBase - 0.04).toFixed(2)),
+      temperature_c: Number((tempBase + 0.2).toFixed(1)),
+      turbidity_ntu: Number((ntuBase + 0.6).toFixed(1)),
     },
     {
       horizon_minutes: 120,
-      ph: Number((ph - 0.08).toFixed(2)),
-      temperature_c: Number((temperatureC + 0.3).toFixed(2)),
-      turbidity_ntu: Number((turbidityNtu + 2.1).toFixed(1)),
+      ph: Number((phBase - 0.06).toFixed(2)),
+      temperature_c: Number((tempBase + 0.3).toFixed(1)),
+      turbidity_ntu: Number((ntuBase + 1.0).toFixed(1)),
     },
   ];
 
-  // 1. Try forwarding to external AI backend (/water-quality/analyze) if running
+  // Build strict AnalyzeRequest matching fiscycle-model-ai schema
+  const nowWib = toNaiveWibIso();
+  const validReadings = (liveTelemetry.readings || [])
+    .slice(-12)
+    .filter((r) => r.timestamp !== null)
+    .map((r) => ({
+      timestamp: toNaiveWibIso(new Date(r.timestamp!)),
+      ph: r.ph,
+      temperature_c: r.temperature,
+      turbidity_ntu: r.turbidity,
+      pond_id: pond.id,
+    }));
+
+  if (validReadings.length === 0) {
+    validReadings.push({
+      timestamp: nowWib,
+      ph: phBase,
+      temperature_c: tempBase,
+      turbidity_ntu: ntuBase,
+      pond_id: pond.id,
+    });
+  }
+
+  const analyzePayload = {
+    pond_id: pond.id,
+    mode: 'historical_replay' as const,
+    current_timestamp: validReadings[validReadings.length - 1].timestamp,
+    readings: validReadings,
+  };
+
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (AI_TOKEN) {
-      headers['Authorization'] = `Bearer ${AI_TOKEN}`;
-    }
+    if (AI_TOKEN) headers.Authorization = `Bearer ${AI_TOKEN}`;
 
     const upstreamRes = await fetch(`${AI_URL}/water-quality/analyze`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({
-        pond_id: pond.id,
-        timestamp: toNaiveWibIso(),
-        mode: 'historical_replay',
-        ph,
-        temperature_c: temperatureC,
-        turbidity_ntu: turbidityNtu,
-      }),
+      body: JSON.stringify(analyzePayload),
       signal: AbortSignal.timeout(2500),
     });
 
     if (upstreamRes.ok) {
       const data = await upstreamRes.json();
-      return NextResponse.json({
+      const responseObj = {
         ok: true,
-        mode: 'LIVE_FASTAPI',
+        mode: 'LIVE_FASTAPI' as const,
         pondId: pond.id,
         pondName: pond.name,
         species: pond.species,
-        status: derivedStatus,
+        status: pond.status,
         telemetry,
         forecasts: data.predictions ?? fallbackForecasts,
         waterDss: data.decision_support ?? null,
@@ -114,65 +148,57 @@ export async function GET(
             ? data.decision_support.recommendations.map((rec: string, idx: number) => ({
                 title: idx === 0 ? 'Rekomendasi Model Air A/B/C' : `Tindakan Lanjutan #${idx + 1}`,
                 action: rec,
-                severity: derivedStatus === 'Kritis' ? 'Kritis' : 'Perhatian',
+                severity: pond.status === 'Kritis' ? 'Kritis' : 'Perhatian',
               }))
             : [
                 {
-                  title:
-                    dissolvedOxygenMgL < 4.5
-                      ? 'Peringatan Oksigen Terlarut (DO)'
-                      : 'Prediksi Air 30/60/120m Stabil',
+                  title: 'Prediksi Kualitas Air 30/60/120m',
                   action:
-                    dissolvedOxygenMgL < 4.5
-                      ? 'Nyalakan aerator kincir cadangan dan tunda pakan 2 jam.'
-                      : 'Parameter pH, Suhu, dan Kekeruhan diprediksi aman dalam 120 menit ke depan.',
-                  severity: dissolvedOxygenMgL < 4.5 ? 'Kritis' : 'Informasi',
+                    'Parameter pH, Suhu, TDS, dan Kekeruhan dipantau berkala oleh Model Air A/B/C.',
+                  severity: 'Informasi',
                 },
               ],
-      });
+      };
+      await logAiInference('water_analyze', 'LIVE_FASTAPI', analyzePayload, responseObj);
+      return NextResponse.json(responseObj);
     }
   } catch {
-    // Upstream not reached -> continue to deterministic fallback
+    // Upstream FastAPI offline -> deterministic fallback
   }
 
-  // 2. Deterministic Fallback using seeded pond state
-  return NextResponse.json({
+  const issues = liveTelemetry.issues ?? [];
+  const recommendations =
+    issues.length > 0
+      ? [
+          {
+            title: `Perhatian: ${issues.join(', ')}`,
+            action: `Lakukan pengecekan fisik pada ${pond.name} (${issues.join(', ')} melewati ambang batas). Sensor DO & Amonia belum tersedia pada node ini.`,
+            severity: pond.status === 'Kritis' ? 'Kritis' : 'Perhatian',
+          },
+        ]
+      : [
+          {
+            title: 'Parameter Sensor Terpantau Stabil',
+            action:
+              'pH, suhu, TDS, dan kekeruhan berada dalam rentang aman. Pertahankan jadwal pakan harian (DO & Amonia: sensor belum tersedia).',
+            severity: 'Informasi',
+          },
+        ];
+
+  const fallbackResponse = {
     ok: true,
-    mode: 'DETERMINISTIC_FALLBACK',
+    mode: 'DETERMINISTIC_FALLBACK' as const,
     pondId: pond.id,
     pondName: pond.name,
     species: pond.species,
-    status: derivedStatus,
-    activeInsight: pond.activeInsight,
+    status: pond.status,
+    activeInsight: pond.activeInsight ?? null,
     telemetry,
     harvest: pond.harvest,
     feed: pond.feed,
     forecasts: fallbackForecasts,
-    recommendations:
-      dissolvedOxygenMgL < 4.5
-        ? [
-            {
-              title: 'Oksigen Terlarut (DO) Rendah',
-              action:
-                'Aktifkan aerator tambahan segera dan kurangi porsi pakan sore hingga DO > 5,0 mg/L.',
-              severity: 'Kritis',
-            },
-          ]
-        : pond.activeInsight
-        ? [
-            {
-              title: pond.activeInsight.parameterLabel,
-              action:
-                pond.activeInsight.recommendedActions[0] || pond.activeInsight.summary,
-              severity: pond.activeInsight.severity,
-            },
-          ]
-        : [
-            {
-              title: 'Kondisi Air Optimal',
-              action: 'Pertahankan aerasi dan jadwal pakan harian sesuai SOP.',
-              severity: 'Informasi',
-            },
-          ],
-  });
+    recommendations,
+  };
+  await logAiInference('water_analyze', 'DETERMINISTIC_FALLBACK', analyzePayload, fallbackResponse);
+  return NextResponse.json(fallbackResponse);
 }

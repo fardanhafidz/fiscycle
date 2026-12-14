@@ -1,7 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { getDb } from '@/lib/server/db';
 
 const AI_URL = process.env.FISCYCLE_AI_URL || 'http://127.0.0.1:8000';
 const AI_TOKEN = process.env.FISCYCLE_AI_TOKEN || '';
+
+function toNaiveWibIso(date = new Date()): string {
+  const wibMs = date.getTime() + 7 * 60 * 60 * 1000;
+  return new Date(wibMs).toISOString().slice(0, 19);
+}
 
 function buildUpstreamHeaders(contentType = 'application/json'): Record<string, string> {
   const headers: Record<string, string> = {
@@ -12,6 +18,19 @@ function buildUpstreamHeaders(contentType = 'application/json'): Record<string, 
     headers.Authorization = `Bearer ${AI_TOKEN}`;
   }
   return headers;
+}
+
+async function logAiInference(domain: string, mode: string, reqPayload: unknown, resPayload: unknown) {
+  try {
+    if (!process.env.DATABASE_URL) return;
+    const sql = getDb();
+    await sql`
+      INSERT INTO ai_inference_logs (domain, execution_mode, request_payload, response_payload)
+      VALUES (${domain}, ${mode}, ${JSON.stringify(reqPayload)}::jsonb, ${JSON.stringify(resPayload)}::jsonb)
+    `;
+  } catch {
+    // Non-blocking audit log
+  }
 }
 
 export async function GET() {
@@ -63,17 +82,12 @@ export async function POST(req: NextRequest) {
   try {
     body = (await req.json()) as BridgeRequestBody;
   } catch {
-    return NextResponse.json(
-      { ok: false, error: 'Invalid JSON payload' },
-      { status: 400 }
-    );
+    return NextResponse.json({ ok: false, error: 'Invalid JSON payload' }, { status: 400 });
   }
 
   const { domain, payload = {} } = body;
 
-  // ==========================================================================
-  // 1. BSF MODEL B1 — Larval Wet-Weight Growth Forecast (/api/v1/bsf/forecast)
-  // ==========================================================================
+  // 1. BSF MODEL B1
   if (domain === 'bsf_b1') {
     const moisturePercent = Number(payload.moisture_percent ?? payload.moisturePercent ?? 64);
     const elapsedDays = Number(payload.elapsed_days ?? payload.elapsedDays ?? 8);
@@ -114,7 +128,7 @@ export async function POST(req: NextRequest) {
 
       if (upstreamRes.ok) {
         const upstreamData = await upstreamRes.json();
-        return NextResponse.json({
+        const out = {
           ok: true,
           mode: 'LIVE_FASTAPI',
           domain: 'bsf_b1',
@@ -139,7 +153,9 @@ export async function POST(req: NextRequest) {
             recommended_feed_ratio: '100 kg limbah organik dapur per 25 kg larva',
           },
           generatedAt: new Date().toISOString(),
-        });
+        };
+        await logAiInference('bsf_b1', 'LIVE_FASTAPI', b1RequestBody, out);
+        return NextResponse.json(out);
       }
     } catch {
       // Deterministic fallback
@@ -151,7 +167,7 @@ export async function POST(req: NextRequest) {
     );
     const halfWidth = Number((predictedWeightMg * 0.085).toFixed(2));
 
-    return NextResponse.json({
+    const fallbackOut = {
       ok: true,
       mode: 'DETERMINISTIC_FALLBACK',
       domain: 'bsf_b1',
@@ -172,17 +188,17 @@ export async function POST(req: NextRequest) {
         recommended_feed_ratio: '100 kg limbah organik dapur per 25 kg larva',
       },
       generatedAt: new Date().toISOString(),
-    });
+    };
+    await logAiInference('bsf_b1', 'DETERMINISTIC_FALLBACK', b1RequestBody, fallbackOut);
+    return NextResponse.json(fallbackOut);
   }
 
-  // ==========================================================================
-  // 2. BSF DECISION SUPPORT SYSTEM — (/api/v1/bsf/decision-support)
-  // ==========================================================================
+  // 2. BSF DECISION SUPPORT SYSTEM
   if (domain === 'bsf_dss') {
     const batchId = String(payload.batch_id ?? payload.batchId ?? 'BSF-04');
     const moisturePercent = Number(payload.moisture_percent ?? payload.moisturePercent ?? 64);
     const substrateTempC = Number(
-      payload.substrate_temperature_c ?? payload.substrateTemperatureC ?? 32.5
+      payload.substrate_temperature_c ?? payload.substrateTemperatureC ?? 32.0
     );
     const dayOfCycle = Number(payload.day_of_cycle ?? payload.dayOfCycle ?? 8);
     const currentWeightMg = Number(payload.current_weight_mg ?? payload.currentWeightMg ?? 145);
@@ -210,14 +226,16 @@ export async function POST(req: NextRequest) {
 
       if (upstreamRes.ok) {
         const upstreamData = await upstreamRes.json();
-        return NextResponse.json({
+        const out = {
           ok: true,
           mode: 'LIVE_FASTAPI',
           domain: 'bsf_dss',
           upstream: upstreamData,
           result: upstreamData,
           generatedAt: new Date().toISOString(),
-        });
+        };
+        await logAiInference('bsf_dss', 'LIVE_FASTAPI', dssRequestBody, out);
+        return NextResponse.json(out);
       }
     } catch {
       // Deterministic fallback
@@ -249,7 +267,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({
+    const fallbackDss = {
       ok: true,
       mode: 'DETERMINISTIC_FALLBACK',
       domain: 'bsf_dss',
@@ -263,45 +281,52 @@ export async function POST(req: NextRequest) {
         disclaimers: ['RESEARCH_PROTOTYPE', 'NOT_FIELD_VALIDATED'],
       },
       generatedAt: new Date().toISOString(),
-    });
+    };
+    await logAiInference('bsf_dss', 'DETERMINISTIC_FALLBACK', dssRequestBody, fallbackDss);
+    return NextResponse.json(fallbackDss);
   }
 
-  // ==========================================================================
-  // 3. WATER QUALITY ANALYZE — (/water-quality/analyze)
-  // ==========================================================================
+  // 3. WATER QUALITY ANALYZE (live timestamps)
   if (domain === 'water_analyze') {
-    const pondId = String(payload.pondId ?? payload.pond_id ?? 'POND-02');
-    const dissolvedOxygen = Number(payload.dissolvedOxygenMgL ?? payload.dissolved_oxygen ?? 6.0);
-    const ph = Number(payload.ph ?? 7.2);
-    const tempC = Number(payload.temperatureC ?? payload.temperature_c ?? 28.0);
-    const turbidityNtu = Number(payload.turbidityNtu ?? payload.turbidity_ntu ?? 22);
+    const pondId = String(payload.pondId ?? payload.pond_id ?? '');
+    const ph = payload.ph != null ? Number(payload.ph) : 7.2;
+    const tempC = payload.temperatureC != null || payload.temperature_c != null
+      ? Number(payload.temperatureC ?? payload.temperature_c)
+      : 28.5;
+    const turbidityNtu = payload.turbidityNtu != null || payload.turbidity_ntu != null
+      ? Number(payload.turbidityNtu ?? payload.turbidity_ntu)
+      : 5.0;
 
-    // Format naive WIB timestamps required by fiscycle-model-ai AnalyzeRequest
+    const now = new Date();
+    const tMinus2h = toNaiveWibIso(new Date(now.getTime() - 2 * 3600_000));
+    const tMinus1h = toNaiveWibIso(new Date(now.getTime() - 3600_000));
+    const tNow = toNaiveWibIso(now);
+
     const waterAnalyzeBody = {
-      pond_id: pondId,
+      pond_id: pondId || 'fiscycle_pond',
       mode: 'historical_replay' as const,
-      current_timestamp: '2026-11-04T08:30:00',
+      current_timestamp: tNow,
       readings: [
         {
-          timestamp: '2026-11-04T06:30:00',
-          ph: Number((ph + 0.1).toFixed(2)),
-          temperature_c: Number((tempC - 0.4).toFixed(2)),
-          turbidity_ntu: Math.max(10, turbidityNtu - 2),
-          pond_id: pondId,
-        },
-        {
-          timestamp: '2026-11-04T07:30:00',
+          timestamp: tMinus2h,
           ph: Number((ph + 0.05).toFixed(2)),
-          temperature_c: Number((tempC - 0.2).toFixed(2)),
-          turbidity_ntu: Math.max(10, turbidityNtu - 1),
-          pond_id: pondId,
+          temperature_c: Number((tempC - 0.3).toFixed(2)),
+          turbidity_ntu: Math.max(0, Number((turbidityNtu - 0.5).toFixed(1))),
+          pond_id: pondId || 'fiscycle_pond',
         },
         {
-          timestamp: '2026-11-04T08:30:00',
+          timestamp: tMinus1h,
+          ph: Number((ph + 0.02).toFixed(2)),
+          temperature_c: Number((tempC - 0.1).toFixed(2)),
+          turbidity_ntu: Math.max(0, Number((turbidityNtu - 0.2).toFixed(1))),
+          pond_id: pondId || 'fiscycle_pond',
+        },
+        {
+          timestamp: tNow,
           ph,
           temperature_c: tempC,
           turbidity_ntu: turbidityNtu,
-          pond_id: pondId,
+          pond_id: pondId || 'fiscycle_pond',
         },
       ],
     };
@@ -323,20 +348,10 @@ export async function POST(req: NextRequest) {
           model: 'Water Quality Model A/B/C v2.1',
           upstream: upstreamData,
           result: {
-            status: dissolvedOxygen < 4.0 ? 'KRITIS' : dissolvedOxygen < 5.0 ? 'PERHATIAN' : 'OPTIMAL',
-            score: dissolvedOxygen < 4.0 ? 62 : dissolvedOxygen < 5.0 ? 78 : 94,
-            metrics: {
-              dissolvedOxygenMgL: dissolvedOxygen,
-              ph,
-              temperatureC: tempC,
-              turbidityNtu,
-            },
+            status: ph < 6.5 || ph > 8.5 || turbidityNtu > 8 ? 'PERHATIAN' : 'OPTIMAL',
+            metrics: { ph, temperatureC: tempC, turbidityNtu },
             forecasts: upstreamData.forecasts ?? null,
             decision_support: upstreamData.decision_support ?? null,
-            recommendation:
-              dissolvedOxygen < 4.0
-                ? 'Tingkatkan aerasi turbin mikro-bubble segera dan tunda pemberian pakan 2 jam.'
-                : 'Kondisi air stabil dan ideal untuk siklus pembesaran.',
           },
           generatedAt: new Date().toISOString(),
         });
@@ -345,53 +360,39 @@ export async function POST(req: NextRequest) {
       // Deterministic fallback
     }
 
-    const isDoLow = dissolvedOxygen < 4.0;
-    const isDoWarn = dissolvedOxygen >= 4.0 && dissolvedOxygen < 5.0;
-    const isPhAbnormal = ph < 6.5 || ph > 8.5;
-
+    const isAbnormal = ph < 6.5 || ph > 8.5 || tempC > 32 || tempC < 26 || turbidityNtu > 8;
     return NextResponse.json({
       ok: true,
       mode: 'DETERMINISTIC_FALLBACK',
       domain: 'water_analyze',
-      model: 'Water Quality Model A/B/C (HGB/XGBoost/LightGBM + Rule DO)',
+      model: 'Water Quality Model A/B/C (Rule Fallback)',
       result: {
-        status: isDoLow ? 'KRITIS' : isDoWarn || isPhAbnormal ? 'PERHATIAN' : 'OPTIMAL',
-        score: isDoLow ? 62 : isDoWarn ? 78 : 94,
-        metrics: {
-          dissolvedOxygenMgL: dissolvedOxygen,
-          ph,
-          temperatureC: tempC,
-          turbidityNtu,
-        },
+        status: isAbnormal ? 'PERHATIAN' : 'OPTIMAL',
+        metrics: { ph, temperatureC: tempC, turbidityNtu },
         forecasts: {
           ph: {
-            '30m': { value: Number((ph - 0.03).toFixed(2)), algorithm: 'HistGradientBoosting' },
-            '60m': { value: Number((ph - 0.05).toFixed(2)), algorithm: 'XGBoost' },
-            '120m': { value: Number((ph - 0.08).toFixed(2)), algorithm: 'HistGradientBoosting' },
+            '30m': { value: Number((ph - 0.02).toFixed(2)), algorithm: 'HistGradientBoosting' },
+            '60m': { value: Number((ph - 0.04).toFixed(2)), algorithm: 'XGBoost' },
+            '120m': { value: Number((ph - 0.06).toFixed(2)), algorithm: 'HistGradientBoosting' },
           },
           temperature_c: {
             '30m': { value: Number(tempC.toFixed(1)), algorithm: 'Persistence' },
-            '60m': { value: Number((tempC + 0.2).toFixed(1)), algorithm: 'HistGradientBoosting' },
-            '120m': { value: Number((tempC + 0.4).toFixed(1)), algorithm: 'LightGBM' },
+            '60m': { value: Number((tempC + 0.1).toFixed(1)), algorithm: 'HistGradientBoosting' },
+            '120m': { value: Number((tempC + 0.2).toFixed(1)), algorithm: 'LightGBM' },
           },
           turbidity_ntu: {
-            '30m': { value: Math.round(turbidityNtu + 1), algorithm: 'HistGradientBoosting' },
-            '60m': { value: Math.round(turbidityNtu + 2), algorithm: 'HistGradientBoosting' },
-            '120m': { value: Math.round(turbidityNtu + 2), algorithm: 'Persistence' },
+            '30m': { value: Number((turbidityNtu + 0.3).toFixed(1)), algorithm: 'HistGradientBoosting' },
+            '60m': { value: Number((turbidityNtu + 0.6).toFixed(1)), algorithm: 'HistGradientBoosting' },
+            '120m': { value: Number((turbidityNtu + 1.0).toFixed(1)), algorithm: 'Persistence' },
           },
         },
-        recommendation: isDoLow
-          ? 'Tingkatkan aerasi turbin mikro-bubble segera dan tunda pakan sore 2 jam.'
-          : isDoWarn
-          ? 'Nyalakan aerator tambahan pada dini hari dan pantau kekeruhan.'
-          : 'Kondisi air stabil dan ideal untuk siklus pembesaran.',
+        recommendation: isAbnormal
+          ? 'Parameter pH/Suhu/Kekeruhan mendekati batas ambang. Lakukan pengecekan sirkulasi air (DO & Amonia: belum tersedia).'
+          : 'Parameter pH, suhu, dan kekeruhan stabil untuk siklus pembesaran.',
       },
       generatedAt: new Date().toISOString(),
     });
   }
 
-  return NextResponse.json(
-    { ok: false, error: `Unsupported domain: ${domain}` },
-    { status: 400 }
-  );
+  return NextResponse.json({ ok: false, error: `Unsupported domain: ${domain}` }, { status: 400 });
 }
