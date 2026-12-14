@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { PwaAutoResume } from '@/components/shared/PwaAutoResume';
 
 export default function HalamanAwal() {
   return (
@@ -8,6 +9,7 @@ export default function HalamanAwal() {
       data-node-id="9:2522"
       data-name="Halaman awal"
     >
+      <PwaAutoResume />
       {/* Top Hero Section */}
       <div
         className="w-full h-[514px] overflow-hidden relative shrink-0"

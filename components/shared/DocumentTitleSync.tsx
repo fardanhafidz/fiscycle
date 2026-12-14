@@ -7,6 +7,7 @@ import { useB2BCartStore } from '@/store/useB2BCartStore';
 
 const EXACT_TITLES: Record<string, string> = {
   '/': 'Masuk Portal',
+  '/install': 'Pasang Aplikasi PWA',
   '/auth/login': 'Masuk',
   '/auth/register': 'Daftar Akun',
   '/auth/register/role': 'Pilih Peran Akun',
