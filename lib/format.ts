@@ -122,3 +122,8 @@ export function formatDateRangeId(startDateStr: string, endDateStr: string): str
 export function formatPercent(value: number, decimals = 0): string {
   return `${formatNumberId(value, decimals)}%`;
 }
+
+/** Angka sensor, atau '—' bila tidak ada pembacaan. */
+export function formatReading(value: number | null | undefined, decimals: number): string {
+  return value === null || value === undefined ? '—' : value.toFixed(decimals).replace('.', ',');
+}

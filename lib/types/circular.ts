@@ -38,7 +38,7 @@ export interface WasteContribution {
   id: string;                        // 'IN-0045'
   contributorUserId: string;         // 'USR-B2B-01'
   contributorName: string;           // 'ABC Restaurant'
-  contributorRole: 'b2b' | 'b2c';
+  contributorRole: 'b2b' | 'b2c' | 'mitra';
   category: WasteCategory;
   categoryLabel: string;             // 'Sisa Dapur & Restoran'
   estimatedKg: number;               // 42

@@ -133,6 +133,22 @@ export interface AllocationInput {
   allocatedKg: number;
 }
 
+export interface EscalationTicket {
+  id: string;
+  orderId?: string | null;
+  title: string;
+  category: string;
+  priority: string;
+  status: string;
+  parties: string;
+  farmLocation: string;
+  description: string;
+  slaDeadline: string;
+  resolutionNote?: string | null;
+  createdAt: string;
+  resolvedAt?: string | null;
+}
+
 export interface AllocationSuggestion {
   pondId: string;
   pondName: string;

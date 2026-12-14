@@ -33,6 +33,6 @@ export function getHomeRouteForUser(user: User): string {
       return '/b2c/marketplace';
 
     case 'admin':
-      return '/admin/leads';
+      return '/admin/dashboard';
   }
 }

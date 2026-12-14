@@ -16,8 +16,6 @@ export const B2C_SHIPPING_IDR: Record<'Antar + Jemput Sampah' | 'Ambil di Depot'
 };
 
 export const ALLOCATION_TOLERANCE = 0.05; // 5% supply-demand variance tolerance
-export const DEMO_TODAY = '2026-11-04';
-export const DEMO_OTP_CODE = '123456';
 export const PARTNER_TOKEN_REGEX = /^FSC-FARM-\d{4}$/;
 
 export const B2B_PRICE_PER_KG: Record<FishSpecies, number> = {

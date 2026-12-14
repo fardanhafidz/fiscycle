@@ -18,7 +18,7 @@ export const METRIC_META: Record<
     label: 'Suhu Air',
     unit: '°C',
     decimals: 1,
-    safeText: 'Aman 26 – 30 °C',
+    safeText: 'Aman 26 – 32 °C',
   },
   dissolvedOxygenMgL: {
     label: 'Oksigen Terlarut (DO)',
@@ -29,14 +29,17 @@ export const METRIC_META: Record<
   turbidityNtu: {
     label: 'Kekeruhan',
     unit: 'NTU',
+    decimals: 1,
+    safeText: 'Maksimal 8,0 NTU',
+  },
+  tdsPpm: {
+    label: 'TDS',
+    unit: 'ppm',
     decimals: 0,
-    safeText: 'Maksimal 30 NTU',
+    safeText: 'Maksimal 500 ppm',
   },
 };
 
-/**
- * Evaluates individual telemetry metric value against agronomic safe thresholds.
- */
 export function evaluateMetric(key: TelemetryMetricKey, value: number): PondStatus {
   switch (key) {
     case 'ph':
@@ -45,8 +48,8 @@ export function evaluateMetric(key: TelemetryMetricKey, value: number): PondStat
       return 'Kritis';
 
     case 'temperatureC':
-      if (value >= 26.0 && value <= 30.0) return 'Baik';
-      if ((value >= 24.0 && value < 26.0) || (value > 30.0 && value <= 32.0)) return 'Perhatian';
+      if (value >= 26.0 && value <= 32.0) return 'Baik';
+      if ((value >= 24.0 && value < 26.0) || (value > 32.0 && value <= 34.0)) return 'Perhatian';
       return 'Kritis';
 
     case 'dissolvedOxygenMgL':
@@ -55,35 +58,36 @@ export function evaluateMetric(key: TelemetryMetricKey, value: number): PondStat
       return 'Kritis';
 
     case 'turbidityNtu':
-      if (value <= 30) return 'Baik';
-      if (value > 30 && value <= 50) return 'Perhatian';
+      if (value <= 8.0) return 'Baik';
+      if (value > 8.0 && value <= 25.0) return 'Perhatian';
+      return 'Kritis';
+
+    case 'tdsPpm':
+      if (value <= 500) return 'Baik';
+      if (value > 500 && value <= 800) return 'Perhatian';
       return 'Kritis';
   }
 }
 
-/**
- * Derives the overall status of a pond from its 4 primary telemetry parameters.
- * Hierarchy: 'Kritis' > 'Perhatian' > 'Baik'
- */
 export function derivePondStatus(t: WaterTelemetry): PondStatus {
-  const statuses: PondStatus[] = [
-    evaluateMetric('ph', t.ph),
-    evaluateMetric('temperatureC', t.temperatureC),
-    evaluateMetric('dissolvedOxygenMgL', t.dissolvedOxygenMgL),
-    evaluateMetric('turbidityNtu', t.turbidityNtu),
-  ];
+  // Parameter tanpa sensor (null/undefined) tidak ikut dinilai
+  const keys: TelemetryMetricKey[] = ['ph', 'temperatureC', 'dissolvedOxygenMgL', 'turbidityNtu', 'tdsPpm'];
+  const statuses = keys.flatMap((key) => {
+    const value = t[key];
+    return value === null || value === undefined ? [] : [evaluateMetric(key, value)];
+  });
 
   if (statuses.includes('Kritis')) return 'Kritis';
   if (statuses.includes('Perhatian')) return 'Perhatian';
   return 'Baik';
 }
 
-/**
- * Counts how many ponds have a 'Baik' status for a specific metric.
- */
 export function countSafePonds(
   ponds: { telemetry: WaterTelemetry }[],
   key: TelemetryMetricKey
 ): number {
-  return ponds.filter((p) => evaluateMetric(key, p.telemetry[key]) === 'Baik').length;
+  return ponds.filter((p) => {
+    const value = p.telemetry[key];
+    return value !== null && value !== undefined && evaluateMetric(key, value) === 'Baik';
+  }).length;
 }
