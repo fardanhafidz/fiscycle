@@ -1,9 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
+import { DocumentTitleSync } from "@/components/shared/DocumentTitleSync";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Fiscycle — Ekosistem Perikanan Sirkular",
+  title: {
+    default: "Fiscycle",
+    template: "%s - Fiscycle",
+  },
   description:
     "Dari limbah menjadi sumber daya — Platform terintegrasi untuk ekosistem perikanan yang lebih berkelanjutan.",
   manifest: "/manifest.json",
@@ -23,6 +27,7 @@ export default function RootLayout({
   return (
     <html lang="id">
       <body className="font-sans antialiased">
+        <DocumentTitleSync />
         {children}
         <Toaster position="top-center" richColors />
       </body>
