@@ -18,7 +18,7 @@ export default function AdminWastePage() {
   const [selectedContribution, setSelectedContribution] = useState<WasteContribution | null>(null);
   const [actualKg, setActualKg] = useState<number>(42);
   const [grade, setGrade] = useState<QualityGrade>('A');
-  const [targetBatchId, setTargetBatchId] = useState<string>('BSF-04');
+  const [targetBatchId, setTargetBatchId] = useState<string>(bsfBatches[0]?.id || '');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const filteredContributions = contributions;
@@ -31,23 +31,32 @@ export default function AdminWastePage() {
   const handleOpenVerifyModal = (item: WasteContribution) => {
     setSelectedContribution(item);
     setActualKg(item.actualKg || item.estimatedKg);
+    setTargetBatchId(bsfBatches[0]?.id || '');
   };
 
-  const handleConfirmVerification = () => {
+  const handleConfirmVerification = async () => {
     if (!selectedContribution) return;
 
-    verifyWaste(selectedContribution.id, actualKg, grade, targetBatchId);
-    setToastMessage(
-      `Setoran ${selectedContribution.id} (${actualKg} kg) berhasil diverifikasi Grade ${grade}! +${actualKg * 10} Poin diterbitkan dan biowaste dialokasikan ke ${targetBatchId}.`
-    );
-    setSelectedContribution(null);
-    setTimeout(() => setToastMessage(null), 4500);
+    try {
+      await verifyWaste(selectedContribution.id, actualKg, grade, targetBatchId);
+      setToastMessage(
+        `Setoran ${selectedContribution.id} (${actualKg} kg) berhasil diverifikasi Grade ${grade}! +${actualKg * 10} Poin diterbitkan.`
+      );
+      setSelectedContribution(null);
+      setTimeout(() => setToastMessage(null), 4500);
+    } catch (err) {
+      setToastMessage(err instanceof Error ? err.message : 'Gagal memverifikasi setoran.');
+    }
   };
 
-  const handleReject = (id: string) => {
-    rejectWaste(id, 'Tercampur limbah anorganik / plastik lebih dari 15%');
-    setToastMessage(`Setoran ${id} telah ditolak dengan alasan kontaminasi anorganik.`);
-    setTimeout(() => setToastMessage(null), 3500);
+  const handleReject = async (id: string) => {
+    try {
+      await rejectWaste(id, 'Tercampur limbah anorganik / plastik lebih dari 15%');
+      setToastMessage(`Setoran ${id} telah ditolak dengan alasan kontaminasi anorganik.`);
+      setTimeout(() => setToastMessage(null), 3500);
+    } catch (err) {
+      setToastMessage(err instanceof Error ? err.message : 'Gagal menolak setoran.');
+    }
   };
 
   return (
@@ -102,7 +111,7 @@ export default function AdminWastePage() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[12px]">
-              <thead className="bg-[#f7fafc] border-b border-[#e2e8f0] text-[#718096] uppercase text-[10px] font-bold tracking-wider">
+              <thead className="bg-[#f8fafc] border-b border-[#e2e8f0] text-[#64748b] uppercase text-[10px] font-bold tracking-wider">
                 <tr>
                   <th className="py-3 px-4">ID Setoran</th>
                   <th className="py-3 px-4">Kontributor / Resto</th>
@@ -113,10 +122,10 @@ export default function AdminWastePage() {
                   <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#edf2f7]">
+              <tbody className="divide-y divide-[#e2e8f0]">
                 {pendingList.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-6 text-center text-[#a0aec0] italic">
+                    <td colSpan={7} className="p-6 text-center text-[#94a3b8] italic">
                       Tidak ada antrean limbah menunggu verifikasi saat ini.
                     </td>
                   </tr>
@@ -126,37 +135,37 @@ export default function AdminWastePage() {
                       <td className="py-3.5 px-4 font-mono font-bold text-[#00629b]">
                         {item.id}
                       </td>
-                      <td className="py-3.5 px-4 font-semibold text-[#1a202c]">
+                      <td className="py-3.5 px-4 font-semibold text-[#0f172a]">
                         {item.contributorName}
-                        <span className="text-[10px] text-[#718096] block font-normal">
+                        <span className="text-[10px] text-[#64748b] block font-normal">
                           Peran: {item.contributorRole.toUpperCase()}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-[#4a5568]">
+                      <td className="py-3.5 px-4 text-[#475569]">
                         {item.categoryLabel}
                       </td>
-                      <td className="py-3.5 px-4 font-bold text-[#1a202c]">
+                      <td className="py-3.5 px-4 font-bold text-[#0f172a]">
                         {item.estimatedKg} kg
                       </td>
-                      <td className="py-3.5 px-4 text-[#718096]">
+                      <td className="py-3.5 px-4 text-[#64748b]">
                         {formatDateId(item.pickupDate)}
                         <span className="block text-[10px]">{item.pickupSlot}</span>
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="bg-[#fffaf0] border border-[#fbd38d] text-[#744210] font-bold text-[10px] px-2 py-0.5 rounded-[4px]">
+                        <span className="bg-[#fffbeb] border border-[#fde68a] text-[#b45309] font-bold text-[10px] px-2.5 py-0.5 rounded-full">
                           {item.status}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right space-x-2">
                         <button
                           onClick={() => handleReject(item.id)}
-                          className="bg-white hover:bg-rose-50 border border-slate-200 text-rose-600 font-bold text-[11px] px-2.5 py-1.5 rounded-[5px] transition"
+                          className="bg-white hover:bg-rose-50 border border-[#e2e8f0] text-[#dc2626] font-bold text-[11px] px-3 py-1.5 rounded-lg transition"
                         >
                           Tolak
                         </button>
                         <button
                           onClick={() => handleOpenVerifyModal(item)}
-                          className="bg-[#1A365D] hover:bg-[#132845] text-white font-bold text-[11px] px-3 py-1.5 rounded-[5px] transition active:scale-95 shadow-xs"
+                          className="bg-[#00629b] hover:bg-[#005282] text-white font-bold text-[11px] px-3.5 py-1.5 rounded-lg transition active:scale-95 shadow-xs"
                         >
                           Verifikasi &amp; Terbitkan Poin
                         </button>
@@ -170,20 +179,20 @@ export default function AdminWastePage() {
         </div>
 
         {/* Riwayat Verifikasi Sukses */}
-        <div className="bg-white border border-[#e2e8f0] rounded-[10px] shadow-xs overflow-hidden">
-          <div className="p-4 border-b border-[#edf2f7] flex items-center justify-between">
-            <h2 className="text-[14px] font-bold text-[#1A365D] flex items-center gap-2">
-              <CheckCircle2 className="size-4 text-[#38a169]" />
+        <div className="bg-white border border-[#e2e8f0] rounded-2xl shadow-xs overflow-hidden">
+          <div className="p-4 border-b border-[#e2e8f0] flex items-center justify-between">
+            <h2 className="text-[14px] font-bold text-[#0f172a] flex items-center gap-2">
+              <CheckCircle2 className="size-4 text-[#0d9488]" />
               Riwayat Limbah Terverifikasi &amp; Terhubung BSF
             </h2>
-            <span className="text-[11px] text-[#718096]">
+            <span className="text-[11px] text-[#64748b]">
               {verifiedList.length} transaksi selesai
             </span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[12px]">
-              <thead className="bg-[#f7fafc] border-b border-[#e2e8f0] text-[#718096] uppercase text-[10px] font-bold tracking-wider">
+              <thead className="bg-[#f8fafc] border-b border-[#e2e8f0] text-[#64748b] uppercase text-[10px] font-bold tracking-wider">
                 <tr>
                   <th className="py-3 px-4">ID Setoran</th>
                   <th className="py-3 px-4">Kontributor</th>
@@ -194,30 +203,30 @@ export default function AdminWastePage() {
                   <th className="py-3 px-4">Tanggal Verifikasi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#edf2f7]">
+              <tbody className="divide-y divide-[#e2e8f0]">
                 {verifiedList.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50 transition">
                     <td className="py-3 px-4 font-mono font-bold text-[#00629b]">
                       {item.id}
                     </td>
-                    <td className="py-3 px-4 font-semibold text-[#1a202c]">
+                    <td className="py-3 px-4 font-semibold text-[#0f172a]">
                       {item.contributorName}
                     </td>
-                    <td className="py-3 px-4 font-bold text-[#1a202c]">
+                    <td className="py-3 px-4 font-bold text-[#0f172a]">
                       {item.actualKg || item.estimatedKg} kg
                     </td>
                     <td className="py-3 px-4">
-                      <span className="bg-[#f0fff4] text-[#22543d] font-bold text-[10px] px-2 py-0.5 rounded-[4px] border border-[#c6f6d5]">
+                      <span className="bg-[#e6f7f4] text-[#0d9488] font-bold text-[10px] px-2.5 py-0.5 rounded-full">
                         Grade {item.qualityGrade || 'A'}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-bold text-[#14b97c]">
+                    <td className="py-3 px-4 font-bold text-[#0d9488]">
                       +{item.pointsAwarded} Poin
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px] text-[#00629b]">
-                      {item.bsfBatchId || 'BSF-04'}
+                      {item.bsfBatchId || '-'}
                     </td>
-                    <td className="py-3 px-4 text-[#718096]">
+                    <td className="py-3 px-4 text-[#64748b]">
                       {item.verifiedAt ? formatDateId(item.verifiedAt.split('T')[0]) : '-'}
                     </td>
                   </tr>
@@ -231,13 +240,13 @@ export default function AdminWastePage() {
       {/* Verification Modal */}
       {selectedContribution && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-[14px] shadow-2xl max-w-md w-full p-5 space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-[#edf2f7] pb-3">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4 animate-in zoom-in-95 duration-150 border border-[#e2e8f0]">
+            <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-3">
               <div>
-                <h3 className="text-[15px] font-bold text-[#1A365D]">
+                <h3 className="text-[15px] font-bold text-[#0f172a]">
                   Verifikasi Timbangan &amp; Alokasi BSF
                 </h3>
-                <p className="text-[11px] text-[#718096]">
+                <p className="text-[11px] text-[#64748b]">
                   Setoran ID: <strong className="font-mono">{selectedContribution.id}</strong> ({selectedContribution.contributorName})
                 </p>
               </div>
@@ -251,19 +260,19 @@ export default function AdminWastePage() {
 
             <div className="space-y-3 text-[12px]">
               <div>
-                <label className="font-bold text-[#2d3748] block mb-1">
+                <label className="font-bold text-[#0f172a] block mb-1">
                   Berat Aktual Timbang (kg)
                 </label>
                 <input
                   type="number"
                   value={actualKg}
                   onChange={(e) => setActualKg(Number(e.target.value))}
-                  className="w-full bg-[#f8fafc] border border-[#cbd5e0] rounded-[7px] h-10 px-3 font-bold text-[14px] text-[#1a202c]"
+                  className="w-full bg-[#f8fafc] border border-[#cbd5e1] rounded-xl h-10 px-3 font-bold text-[14px] text-[#0f172a]"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-[#2d3748] block mb-1">
+                <label className="font-bold text-[#0f172a] block mb-1">
                   Kualitas / Grade Kemurnian Organik
                 </label>
                 <div className="flex gap-2">
@@ -272,10 +281,10 @@ export default function AdminWastePage() {
                       type="button"
                       key={g}
                       onClick={() => setGrade(g)}
-                      className={`flex-1 py-1.5 text-[11px] font-bold rounded-[6px] border ${
+                      className={`flex-1 py-2 text-[11px] font-bold rounded-xl border ${
                         grade === g
-                          ? 'bg-[#1A365D] text-white border-[#1A365D]'
-                          : 'bg-[#f7fafc] border-[#e2e8f0] text-[#4a5568]'
+                          ? 'bg-[#00629b] text-white border-[#00629b]'
+                          : 'bg-[#f8fafc] border-[#e2e8f0] text-[#475569]'
                       }`}
                     >
                       Grade {g} {g === 'A' ? '(Sangat Murni)' : ''}
@@ -285,13 +294,13 @@ export default function AdminWastePage() {
               </div>
 
               <div>
-                <label className="font-bold text-[#2d3748] block mb-1">
+                <label className="font-bold text-[#0f172a] block mb-1">
                   Target Batch Biokonversi BSF Mitra
                 </label>
                 <select
                   value={targetBatchId}
                   onChange={(e) => setTargetBatchId(e.target.value)}
-                  className="w-full bg-[#f8fafc] border border-[#cbd5e0] rounded-[7px] h-10 px-3 font-semibold text-[#1a202c]"
+                  className="w-full bg-[#f8fafc] border border-[#cbd5e1] rounded-xl h-10 px-3 font-semibold text-[#0f172a]"
                 >
                   {bsfBatches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -301,9 +310,9 @@ export default function AdminWastePage() {
                 </select>
               </div>
 
-              <div className="bg-[#f0fff4] border border-[#9ae6b4] rounded-[8px] p-3 text-[#22543d] space-y-1">
+              <div className="bg-[#e6f7f4] border border-[#99f6e4] rounded-xl p-3 text-[#0d9488] space-y-1">
                 <p className="font-bold flex items-center gap-1">
-                  <Sparkles className="size-3.5 text-[#38a169]" />
+                  <Sparkles className="size-3.5 text-[#0d9488]" />
                   Poin yang Diterbitkan: +{actualKg * 10} Poin Sirkular
                 </p>
                 <p className="text-[10.5px]">
@@ -312,18 +321,18 @@ export default function AdminWastePage() {
               </div>
             </div>
 
-            <div className="flex gap-2 pt-2 border-t border-[#edf2f7]">
+            <div className="flex gap-2 pt-2 border-t border-[#e2e8f0]">
               <button
                 type="button"
                 onClick={() => setSelectedContribution(null)}
-                className="flex-1 py-2 text-[12px] font-bold border border-slate-300 rounded-[7px] text-slate-600 hover:bg-slate-50"
+                className="flex-1 py-2 text-[12px] font-bold border border-[#cbd5e1] rounded-xl text-[#475569] hover:bg-slate-50"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={handleConfirmVerification}
-                className="flex-1 py-2 text-[12px] font-bold bg-[#1A365D] hover:bg-[#132845] text-white rounded-[7px] shadow-xs active:scale-[0.99]"
+                className="flex-1 py-2 text-[12px] font-bold bg-[#00629b] hover:bg-[#005282] text-white rounded-xl shadow-xs active:scale-[0.99]"
               >
                 Konfirmasi &amp; Terbitkan
               </button>

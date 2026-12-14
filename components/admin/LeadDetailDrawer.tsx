@@ -35,21 +35,29 @@ export default function LeadDetailDrawer() {
       ? LEAD_STAGE_ORDER[currentStageIndex + 1]
       : null;
 
-  const handleAdvance = (targetStage: LeadStage) => {
-    const issuedToken = advanceLeadStage(lead.id, targetStage);
-    if (issuedToken) {
-      setToastMessage(`Token Kemitraan ${issuedToken} berhasil diterbitkan untuk ${lead.farmName}!`);
-    } else {
-      setToastMessage(`Status prospek diperbarui ke: ${LEAD_STAGE_LABELS[targetStage]}`);
+  const handleAdvance = async (targetStage: LeadStage) => {
+    try {
+      const issuedToken = await advanceLeadStage(lead.id, targetStage);
+      if (issuedToken) {
+        setToastMessage(`Token Kemitraan ${issuedToken} berhasil diterbitkan untuk ${lead.farmName}!`);
+      } else {
+        setToastMessage(`Status prospek diperbarui ke: ${LEAD_STAGE_LABELS[targetStage]}`);
+      }
+      setTimeout(() => setToastMessage(null), 3500);
+    } catch (err) {
+      setToastMessage(err instanceof Error ? err.message : 'Gagal memperbarui tahap prospek.');
     }
-    setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleIssueToken = () => {
-    const token = advanceLeadStage(lead.id, 'kontrak');
-    if (token) {
-      setToastMessage(`Token Kemitraan ${token} berhasil diterbitkan!`);
-      setTimeout(() => setToastMessage(null), 4000);
+  const handleIssueToken = async () => {
+    try {
+      const token = await advanceLeadStage(lead.id, 'kontrak');
+      if (token) {
+        setToastMessage(`Token Kemitraan ${token} berhasil diterbitkan!`);
+        setTimeout(() => setToastMessage(null), 4000);
+      }
+    } catch (err) {
+      setToastMessage(err instanceof Error ? err.message : 'Gagal menerbitkan token mitra.');
     }
   };
 

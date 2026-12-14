@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
+import { useMitraStore } from '@/store/useMitraStore';
 
 const imgBrandLogo = '/images/desktop-brand-logo.png';
 const imgHouse = '/images/desktop-house.svg';
@@ -13,7 +14,6 @@ const imgLightbulb = '/images/desktop-lightbulb.svg';
 const imgServer = '/images/desktop-server.svg';
 const imgBanknote = '/images/desktop-banknote.svg';
 const imgFileText = '/images/desktop-file-text.svg';
-const imgCircleHelp = '/images/desktop-circle-help.svg';
 const imgSettings = '/images/desktop-settings.svg';
 const imgFishPond = '/images/desktop-fish-pond.png';
 
@@ -34,12 +34,12 @@ const MAIN_NAV_ITEMS: NavItem[] = [
 ];
 
 const SUPPORT_NAV_ITEMS: NavItem[] = [
-  { label: 'Bantuan', href: '/desktop/help', icon: imgCircleHelp },
   { label: 'Pengaturan', href: '/desktop/settings', icon: imgSettings },
 ];
 
 export default function DesktopSidebar() {
   const pathname = usePathname();
+  const farm = useMitraStore((s) => s.farm);
 
   return (
     <aside
@@ -161,7 +161,7 @@ export default function DesktopSidebar() {
           className="font-bold leading-[1.35] not-italic relative shrink-0 text-[#173251] text-[13px] whitespace-nowrap"
           data-node-id="35:5437"
         >
-          Tambak Makmur
+          {farm.name || 'Tambak Mitra'}
         </p>
         <div
           className="h-[80px] relative rounded-[6px] shrink-0 w-full overflow-hidden"
@@ -169,7 +169,7 @@ export default function DesktopSidebar() {
           data-name="Fish pond"
         >
           <Image
-            alt="Tambak Makmur"
+            alt={farm.name || 'Tambak Mitra'}
             className="absolute inset-0 object-cover pointer-events-none rounded-[6px] size-full"
             src={imgFishPond}
             fill
@@ -187,7 +187,7 @@ export default function DesktopSidebar() {
             className="font-semibold leading-[1.35] not-italic relative shrink-0 text-[#173251] text-[10px] whitespace-nowrap"
             data-node-id="35:5440"
           >
-            FSC-FARM-0028
+            {farm.partnerToken || '-'}
           </p>
         </div>
         <Link

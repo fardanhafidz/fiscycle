@@ -1,5 +1,6 @@
 'use client';
 
+import { formatReading } from '@/lib/format';
 import React from 'react';
 import { useMitraStore } from '@/store/useMitraStore';
 import { formatNumberId } from '@/lib/format';
@@ -70,7 +71,7 @@ export default function AdminFarmsPage() {
           <div className="p-4 border-b border-[#edf2f7] flex items-center justify-between">
             <h3 className="text-[14px] font-bold text-[#1A365D] flex items-center gap-2">
               <Waves className="size-4 text-[#00629b]" />
-              Status 6 Kolam Operasional
+              Status {ponds.length} Kolam Operasional
             </h3>
             <span className="text-[11px] text-[#718096]">Ambang Aman DO ≥ 5,0 mg/L</span>
           </div>
@@ -114,19 +115,23 @@ export default function AdminFarmsPage() {
                     <td className="py-3 px-4 font-mono font-bold">
                       <span
                         className={
-                          pond.telemetry.dissolvedOxygenMgL < 4.0
+                          pond.telemetry.dissolvedOxygenMgL == null
+                            ? 'text-[#64748b] font-sans font-medium text-[11px]'
+                            : pond.telemetry.dissolvedOxygenMgL < 4.0
                             ? 'text-rose-600'
                             : 'text-[#14b97c]'
                         }
                       >
-                        {pond.telemetry.dissolvedOxygenMgL.toFixed(1)} mg/L
+                        {pond.telemetry.dissolvedOxygenMgL != null
+                          ? `${formatReading(pond.telemetry.dissolvedOxygenMgL, 1)} mg/L`
+                          : 'Belum tersedia'}
                       </span>
                     </td>
                     <td className="py-3 px-4 font-mono text-[#4a5568]">
-                      {pond.telemetry.ph.toFixed(1)}
+                      {formatReading(pond.telemetry.ph, 1)}
                     </td>
                     <td className="py-3 px-4 font-mono text-[#4a5568]">
-                      {pond.telemetry.temperatureC.toFixed(1)} °C
+                      {formatReading(pond.telemetry.temperatureC, 1)} °C
                     </td>
                     <td className="py-3 px-4 font-bold text-[#1a202c]">
                       {formatNumberId(pond.harvest.estimatedBiomassKg)} kg
