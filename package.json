@@ -1,6 +1,7 @@
 {
   "name": "fiscycle",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "Fiscycle — Platform Ekosistem Akuakultur Sirkular Cerdas Berbasis IoT & AI (PWA)",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -8,6 +9,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "db:seed": "node scripts/seed.mjs",
+    "db:seed:wipe": "node scripts/seed.mjs --wipe",
     "user:set": "node --env-file=.env.local scripts/set-password.mjs"
   },
   "dependencies": {
