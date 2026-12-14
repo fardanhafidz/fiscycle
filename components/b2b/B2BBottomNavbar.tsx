@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Trash2, Fish, Award } from 'lucide-react';
+import { Home, ShoppingBag, PackageCheck, Recycle } from 'lucide-react';
 
 export default function B2BBottomNavbar() {
   const pathname = usePathname();
@@ -16,42 +16,57 @@ export default function B2BBottomNavbar() {
       isActive: pathname === '/b2b/dashboard' || pathname === '/b2b',
     },
     {
-      label: 'Setor Limbah',
-      href: '/b2b/waste',
-      icon: Trash2,
-      isActive: pathname.startsWith('/b2b/waste'),
+      label: 'Katalog',
+      href: '/b2b/procurement',
+      icon: ShoppingBag,
+      isActive: pathname.startsWith('/b2b/procurement'),
     },
     {
-      label: 'Pasokan Ikan',
+      label: 'Pesanan',
       href: '/b2b/orders',
-      icon: Fish,
+      icon: PackageCheck,
       isActive: pathname.startsWith('/b2b/orders'),
     },
     {
-      label: 'Poin & Profil',
-      href: '/b2b/profile',
-      icon: Award,
-      isActive: pathname.startsWith('/b2b/profile'),
+      label: 'Sirkular',
+      href: '/b2b/waste',
+      icon: Recycle,
+      isActive:
+        pathname.startsWith('/b2b/waste') ||
+        pathname.startsWith('/b2b/wallet') ||
+        pathname.startsWith('/b2b/profile'),
     },
   ];
 
   return (
-    <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[416px] z-50">
-      <div className="bg-white/90 backdrop-blur-xl border border-slate-200/90 shadow-xl rounded-3xl px-3 py-2 flex items-center justify-around">
+    <nav
+      aria-label="Navigasi B2B"
+      className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 bg-white border-t border-[#e2e8f0] h-[64px]"
+    >
+      <div className="grid grid-cols-4 h-full">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-1 py-1 px-3 rounded-2xl transition-all duration-200 ${
-                item.isActive
-                  ? 'bg-[#1A365D] text-white shadow-xs scale-[1.02]'
-                  : 'text-[#71859c] hover:text-[#173251] hover:bg-slate-100/50'
-              }`}
+              className="flex flex-col items-center justify-center gap-[2px] transition-colors"
             >
-              <Icon className="size-4" />
-              <span className="text-[10px] font-semibold leading-none">{item.label}</span>
+              <Icon
+                className={`size-[22px] ${
+                  item.isActive ? 'text-[#00629b]' : 'text-[#64748b]'
+                }`}
+                strokeWidth={item.isActive ? 2.2 : 1.75}
+              />
+              <span
+                className={`text-[11px] leading-[16px] ${
+                  item.isActive
+                    ? 'font-semibold text-[#00629b]'
+                    : 'font-medium text-[#64748b]'
+                }`}
+              >
+                {item.label}
+              </span>
             </Link>
           );
         })}

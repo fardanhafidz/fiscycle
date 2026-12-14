@@ -10,29 +10,52 @@ import { toast } from 'sonner';
 export default function DataUsahaTambak() {
   const router = useRouter();
 
-  const [farmName, setFarmName] = useState('Tambak Makmur Jaya');
-  const [farmLocation, setFarmLocation] = useState(
-    'Desa Pesisir, Kec. Sanden, Kab. Bantul, DIY'
-  );
-  const [farmArea, setFarmArea] = useState('5');
-  const [waterSource, setWaterSource] = useState('Air Laut');
+  const [farmName, setFarmName] = useState('');
+  const [farmLocation, setFarmLocation] = useState('');
+  const [farmArea, setFarmArea] = useState('2000');
+  const [waterSource, setWaterSource] = useState('Air Tawar');
   const [cultivationSystem, setCultivationSystem] = useState('Intensif');
   const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!farmName.trim()) {
       toast.error('Masukkan nama usaha / tambak');
       return;
     }
-    toast.success('Data usaha tambak tersimpan!');
-    router.push('/mitra/onboarding/ponds');
+    setSaving(true);
+    try {
+      const res = await fetch('/api/mitra/onboarding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          step: 'business',
+          business: {
+            farmName: farmName.trim(),
+            city: farmLocation.split(',')[0]?.trim() || farmLocation.trim(),
+            address: farmLocation.trim(),
+            totalAreaM2: Number(farmArea) || 1000,
+            waterSource,
+            cultivationSystem,
+            notes,
+          },
+        }),
+      });
+      if (!res.ok) throw new Error();
+      toast.success('Data usaha tambak tersimpan!');
+      router.push('/mitra/onboarding/ponds');
+    } catch {
+      toast.error('Gagal menyimpan data usaha tambak');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div
-      className="w-full min-h-screen bg-gradient-to-b from-white via-white via-[68%] to-[#edf7fb] flex flex-col justify-between pb-8 select-none"
-      data-node-id="32:4847"
+      className="w-full min-h-screen bg-white flex flex-col justify-between pb-8 select-none"
+      data-node-id="437:1696"
       data-name="Data Usaha / Tambak"
     >
       <div>
@@ -126,7 +149,7 @@ export default function DataUsahaTambak() {
                 Nama usaha / nama tambak
               </label>
               <div
-                className="bg-white border border-[#d9e4ea] flex items-center h-[42px] px-[11px] rounded-[7px] w-full focus-within:border-[#008d91] transition-all"
+                className="bg-[#f4f7fa] border border-transparent flex items-center h-[42px] px-[11px] rounded-[12px] w-full focus-within:bg-white focus-within:border-[#00629b] transition-all"
                 data-node-id="32:4865"
                 data-name="Input"
               >
@@ -324,8 +347,8 @@ export default function DataUsahaTambak() {
             {/* Action Button */}
             <button
               type="submit"
-              className="bg-[#008d91] flex gap-[10px] h-[46px] items-center justify-center rounded-[7px] w-full text-white font-semibold text-[14px] hover:bg-[#007b7f] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-[14px]"
-              data-node-id="32:4892"
+              className="bg-[#00629b] flex gap-[10px] h-[46px] items-center justify-center rounded-[12px] w-full text-white font-semibold text-[14px] hover:bg-[#004f7d] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-[14px]"
+              data-node-id="437:1744"
               data-name="Action"
             >
               <span data-node-id="32:4893">Simpan dan Lanjutkan</span>

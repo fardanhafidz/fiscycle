@@ -9,12 +9,12 @@ import { Award, UtensilsCrossed, ShieldCheck } from 'lucide-react';
 
 export default function B2BHeader() {
   const { currentUser } = useAuthStore();
-  const { wallets } = useWastePointStore();
+  const { getWalletByUserId } = useWastePointStore();
 
-  const b2bWallet = wallets['WAL-0007'];
-  const orgName = currentUser?.organizationName || 'ABC Restaurant (Surya Group)';
-  const contactName = currentUser?.name || 'Hendro Wijaya';
-  const balancePoints = b2bWallet?.balancePoints ?? 2580;
+  const b2bWallet = currentUser?.id ? getWalletByUserId(currentUser.id) : undefined;
+  const orgName = currentUser?.organizationName || 'Mitra B2B Horeka';
+  const contactName = currentUser?.name || 'Mitra B2B';
+  const balancePoints = b2bWallet?.balancePoints ?? 0;
 
   return (
     <header className="bg-white border-b border-[#e7eff4] sticky top-0 z-30 shadow-xs">
@@ -64,7 +64,10 @@ export default function B2BHeader() {
           </div>
           <div>
             <p className="text-[12px] font-bold text-[#173251] leading-none">{orgName}</p>
-            <p className="text-[9.5px] text-[#8192a5] mt-0.5">PIC: {contactName} · Surabaya</p>
+            <p className="text-[9.5px] text-[#8192a5] mt-0.5">
+              PIC: {contactName}
+              {currentUser?.address ? ` · ${currentUser.address}` : ''}
+            </p>
           </div>
         </div>
 

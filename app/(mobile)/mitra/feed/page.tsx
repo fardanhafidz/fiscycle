@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useMitraStore } from '@/store/useMitraStore';
+import { MitraHeader } from '@/components/mitra/MitraHeader';
 import { toast } from 'sonner';
 import {
   Plus,
@@ -13,28 +14,94 @@ import {
   Lightbulb,
   Scale,
   Calendar,
+  X,
 } from 'lucide-react';
 
 export default function MitraFeedPage() {
-  const { farm, ponds } = useMitraStore();
+  const { farm, ponds, logFeedForPond } = useMitraStore();
   const [selectedPondFilter, setSelectedPondFilter] = useState('all');
+  const [feedModalOpen, setFeedModalOpen] = useState(false);
+  const [modalPondId, setModalPondId] = useState('');
+  const [modalKg, setModalKg] = useState('12');
+  const [modalFeedType, setModalFeedType] = useState('Pelet + Maggot BSF');
+  const [savingFeed, setSavingFeed] = useState(false);
+
+  const todayLabel = new Date().toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 
   const totalTargetKg = ponds.reduce((acc, p) => acc + (p.feed.dailyTargetKg || 0), 0);
   const totalRealizedKg = ponds.reduce((acc, p) => acc + (p.feed.realizedTodayKg || 0), 0);
   const totalRemainingKg = Math.max(0, totalTargetKg - totalRealizedKg);
+  const totalBiomassTons = (
+    ponds.reduce((acc, p) => acc + (p.harvest.estimatedBiomassKg || 0), 0) / 1000
+  ).toFixed(1).replace('.', ',');
   const avgWeightG = Math.round(
     ponds.reduce((acc, p) => acc + (p.harvest.avgWeightG || 0), 0) / (ponds.length || 1)
   );
+  const criticalOrWarnPond = ponds.find((p) => p.status === 'Kritis' || p.status === 'Perhatian');
 
   const filteredPonds = ponds.filter((p) => {
     if (selectedPondFilter !== 'all' && p.id !== selectedPondFilter) return false;
     return true;
   });
 
+  const handleOpenModal = () => {
+    setModalPondId(ponds[0]?.id || '');
+    setModalKg('12');
+    setFeedModalOpen(true);
+  };
+
+  const handleSubmitFeed = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!modalPondId || savingFeed) return;
+    const kg = Number(modalKg);
+    if (!kg || kg <= 0) {
+      toast.error('Jumlah pakan harus lebih dari 0 kg');
+      return;
+    }
+    setSavingFeed(true);
+    try {
+      await logFeedForPond(modalPondId, kg, modalFeedType);
+      toast.success(`Pakan ${kg} kg berhasil dicatat!`);
+      setFeedModalOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal mencatat pakan.');
+    } finally {
+      setSavingFeed(false);
+    }
+  };
+
+  const handleDownloadCsv = () => {
+    const header = ['Kolam', 'Komoditas', 'Target Harian kg', 'Realisasi Hari Ini kg', 'BSF Share %', 'Bobot Rata-rata g'];
+    const rows = ponds.map((p) => [
+      p.name,
+      p.species,
+      p.feed.dailyTargetKg,
+      p.feed.realizedTodayKg,
+      p.feed.bsfMaggotSharePct,
+      p.harvest.avgWeightG,
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fiscycle-laporan-pakan-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Laporan Pakan & Pertumbuhan CSV berhasil diunduh!');
+  };
+
   return (
-    <div className="min-h-screen bg-[#f3f9fc] pb-24 text-[#173251] font-sans antialiased">
+    <div className="min-h-screen bg-[#f3f9fc] pb-20 text-[#173251] font-sans antialiased">
+      <MitraHeader showGreeting={true} />
       {/* Top Breadcrumb */}
-      <div className="px-4 pt-4 pb-2">
+      <div className="px-3 pt-4 pb-1">
         <p className="text-[10px] font-normal text-[#8192a5]">
           Kolam &amp; Ikan › <span className="text-[#173251] font-medium">Pakan &amp; Pertumbuhan</span>
         </p>
@@ -54,20 +121,20 @@ export default function MitraFeedPage() {
       <div className="px-4 mt-2 flex flex-col gap-2">
         <button
           type="button"
-          onClick={() => toast.info('Modal catat log pemberian pakan harian')}
-          className="w-full bg-[#00629b] hover:bg-[#005180] text-white font-bold text-[11px] min-h-[38px] rounded-[6px] flex items-center justify-center gap-1.5 shadow-sm transition active:scale-[0.99]"
+          onClick={handleOpenModal}
+          className="w-full bg-[#00629b] hover:bg-[#005180] text-white font-bold text-[11px] min-h-[38px] rounded-[6px] flex items-center justify-center gap-1.5 shadow-sm transition active:scale-[0.99] cursor-pointer"
         >
           <Plus className="size-3.5" />
-          <span>+ Catat Pakan</span>
+          <span>Catat Pakan</span>
         </button>
 
         <button
           type="button"
-          onClick={() => toast.success('Mengunduh Laporan FCR & Pakan Mingguan (PDF)...')}
-          className="w-full bg-white border border-[#a9c9db] text-[#00629b] font-bold text-[11px] min-h-[38px] rounded-[6px] flex items-center justify-center gap-1.5 shadow-xs transition hover:bg-slate-50"
+          onClick={handleDownloadCsv}
+          className="w-full bg-white border border-[#a9c9db] text-[#00629b] font-bold text-[11px] min-h-[38px] rounded-[6px] flex items-center justify-center gap-1.5 shadow-xs transition hover:bg-slate-50 cursor-pointer"
         >
           <Download className="size-3.5" />
-          <span>Unduh Laporan</span>
+          <span>Unduh Laporan (CSV)</span>
         </button>
       </div>
 
@@ -78,7 +145,7 @@ export default function MitraFeedPage() {
             <h2 className="text-[14px] font-bold text-[#173251]">Pakan</h2>
             <div className="bg-[#e2f3fc] px-2.5 py-1 rounded-[5px] text-[10px] font-semibold text-[#00629b] flex items-center gap-1">
               <Calendar className="size-3" />
-              <span>Hari ini, 5 Nov 2026</span>
+              <span>Hari ini, {todayLabel}</span>
             </div>
           </div>
 
@@ -207,7 +274,9 @@ export default function MitraFeedPage() {
               <div className="text-[11px]">
                 <p className="font-bold text-[#f69b23]">Insight Pakan</p>
                 <p className="text-[#173251] mt-0.5 leading-relaxed">
-                  Pakan Kolam 2 disesuaikan dengan kondisi DO. Realisasi Kolam 4 menunggu verifikasi petugas lapangan.
+                  {criticalOrWarnPond
+                    ? `Pakan ${criticalOrWarnPond.name} perlu disesuaikan dengan kondisi air (${criticalOrWarnPond.status}).`
+                    : 'Semua kolam berada pada kondisi air aman untuk jadwal pemberian pakan penuh.'}
                 </p>
               </div>
             </div>
@@ -246,7 +315,7 @@ export default function MitraFeedPage() {
                 </div>
                 <div className="mt-2">
                   <p className="text-[21px] font-bold text-[#173251] leading-none">
-                    8,5 ton
+                    {totalBiomassTons} ton
                   </p>
                   <p className="text-[10px] font-bold text-[#173251] mt-1">Biomassa Estimasi</p>
                 </div>
@@ -328,36 +397,108 @@ export default function MitraFeedPage() {
           </div>
 
           <div className="space-y-2">
-            <div className="bg-white border border-[#e7eff4] rounded-[7px] p-2.5">
-              <div className="flex items-center justify-between">
-                <p className="text-[12px] font-bold text-[#173251]">
-                  Kolam 2 · Kurangi pakan sementara
+            {criticalOrWarnPond && (
+              <div className="bg-white border border-[#e7eff4] rounded-[7px] p-2.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-[12px] font-bold text-[#173251]">
+                    {criticalOrWarnPond.name} · Kurangi pakan sementara
+                  </p>
+                  <span className="px-2 py-0.5 rounded-[4px] text-[9.5px] font-semibold bg-[#fdebea] text-[#f34860]">
+                    Prioritas
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#8192a5] mt-1">
+                  Status {criticalOrWarnPond.status} · Periksa kualitas air sebelum sesi pakan berikutnya.
                 </p>
-                <span className="px-2 py-0.5 rounded-[4px] text-[9.5px] font-semibold bg-[#fdebea] text-[#f34860]">
-                  Prioritas
-                </span>
               </div>
-              <p className="text-[11px] text-[#8192a5] mt-1">
-                DO 3,2 mg/L · Tingkatkan aerasi sebelum sesi pakan sore.
-              </p>
-            </div>
+            )}
 
             <div className="bg-white border border-[#e7eff4] rounded-[7px] p-2.5">
               <div className="flex items-center justify-between">
                 <p className="text-[12px] font-bold text-[#173251]">
-                  Kolam 1 &amp; Kolam 3 · Pertahankan jadwal
+                  Kolam kondisi Baik · Pertahankan jadwal
                 </p>
                 <span className="px-2 py-0.5 rounded-[4px] text-[9.5px] font-semibold bg-[#e5f8ef] text-[#14b97c]">
                   Stabil
                 </span>
               </div>
               <p className="text-[11px] text-[#8192a5] mt-1">
-                Pemberian pakan sesuai rencana dan pertumbuhan biomassa optimal.
+                Pemberian pakan sesuai rencana dan pertumbuhan biomassa terpantau.
               </p>
             </div>
           </div>
         </div>
       </div>
+
+      {feedModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSubmitFeed}
+            className="bg-white rounded-2xl w-full max-w-sm p-4 space-y-3 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-[15px] font-bold text-[#173251]">Catat Pemberian Pakan</h3>
+              <button
+                type="button"
+                onClick={() => setFeedModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-600"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-semibold text-slate-600">Pilih Kolam</span>
+              <select
+                value={modalPondId}
+                onChange={(e) => setModalPondId(e.target.value)}
+                className="w-full h-10 px-2.5 border border-slate-200 rounded-lg text-[13px] bg-white"
+              >
+                {ponds.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.species})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-semibold text-slate-600">Jumlah Pakan (kg)</span>
+              <input
+                type="number"
+                step="0.5"
+                min="0.5"
+                value={modalKg}
+                onChange={(e) => setModalKg(e.target.value)}
+                className="w-full h-10 px-3 border border-slate-200 rounded-lg text-[13px]"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-semibold text-slate-600">Jenis Pakan</span>
+              <input
+                type="text"
+                value={modalFeedType}
+                onChange={(e) => setModalFeedType(e.target.value)}
+                className="w-full h-10 px-3 border border-slate-200 rounded-lg text-[13px]"
+              />
+            </label>
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setFeedModalOpen(false)}
+                className="flex-1 h-10 rounded-lg border border-slate-200 text-[12px] font-semibold text-slate-600"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingFeed}
+                className="flex-1 h-10 rounded-lg bg-[#00629b] text-white text-[12px] font-semibold disabled:opacity-60"
+              >
+                {savingFeed ? 'Menyimpan...' : 'Simpan Log'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

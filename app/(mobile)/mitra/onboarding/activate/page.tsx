@@ -34,12 +34,12 @@ function AktivasiAkunFlowContent() {
   const [isActivated, setIsActivated] = useState(
     () => searchParams.get('ready') === 'true'
   );
-  const [password, setPassword] = useState('password123');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleActivate = (e: React.FormEvent) => {
+  const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
-    completeMitraOnboarding();
+    await completeMitraOnboarding();
     setIsActivated(true);
     toast.success('Selamat! Akun Mitra berhasil diaktifkan.');
   };
@@ -52,8 +52,8 @@ function AktivasiAkunFlowContent() {
   if (isActivated) {
     return (
       <div
-        className="w-full min-h-screen bg-gradient-to-b from-white via-white via-[68%] to-[#edf7fb] flex flex-col justify-between pb-8 select-none"
-        data-node-id="32:5215"
+        className="w-full min-h-screen bg-white flex flex-col justify-between pb-8 select-none"
+        data-node-id="437:2100"
         data-name="Siap Digunakan"
       >
         <div>
@@ -109,8 +109,8 @@ function AktivasiAkunFlowContent() {
           >
             {/* Activation Success Big Badge */}
             <div
-              className="bg-[#07b18c] flex items-center justify-center rounded-full size-[84px] shadow-sm my-1"
-              data-node-id="79:40"
+              className="bg-[#0d9488] flex items-center justify-center rounded-full size-[84px] shadow-sm my-1"
+              data-node-id="437:2110"
               data-name="Completed"
             >
               <div className="relative size-[46px]" data-node-id="79:41">
@@ -203,7 +203,7 @@ function AktivasiAkunFlowContent() {
             <button
               type="button"
               onClick={handleGoToDashboard}
-              className="bg-[#008d91] flex gap-[10px] h-[48px] items-center justify-center rounded-[7px] w-full text-white font-semibold text-[14.5px] hover:bg-[#007b7f] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-2"
+              className="bg-[#00629b] flex gap-[10px] h-[48px] items-center justify-center rounded-[12px] w-full text-white font-semibold text-[14.5px] hover:bg-[#004f7d] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-2"
             >
               <span>Masuk ke Dashboard Utama</span>
               <ArrowRight className="size-[17px]" />
@@ -217,8 +217,8 @@ function AktivasiAkunFlowContent() {
   // Screen 17: Aktivasi Akun (Checklist & Password Confirmation)
   return (
     <div
-      className="w-full min-h-screen bg-gradient-to-b from-white via-white via-[68%] to-[#edf7fb] flex flex-col justify-between pb-8 select-none"
-      data-node-id="32:5153"
+      className="w-full min-h-screen bg-white flex flex-col justify-between pb-8 select-none"
+      data-node-id="437:2032"
       data-name="Aktivasi Akun"
     >
       <div>
@@ -355,7 +355,7 @@ function AktivasiAkunFlowContent() {
             {/* Activate Button */}
             <button
               type="submit"
-              className="bg-[#008d91] flex gap-[10px] h-[46px] items-center justify-center rounded-[7px] w-full text-white font-semibold text-[14px] hover:bg-[#007b7f] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-3"
+              className="bg-[#00629b] flex gap-[10px] h-[46px] items-center justify-center rounded-[12px] w-full text-white font-semibold text-[14px] hover:bg-[#004f7d] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-3"
             >
               <span>Aktifkan Akun Sekarang</span>
               <ArrowRight className="size-[17px]" />

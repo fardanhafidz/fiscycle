@@ -11,16 +11,16 @@ import { useAuthStore } from '@/store/useAuthStore';
 function MitraTokenForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const verifyMitraToken = useAuthStore((state) => state.verifyMitraToken);
+  const setPendingMitraVerification = useAuthStore((s) => s.setPendingMitraVerification);
 
-  const initialToken = searchParams.get('token') || 'FSC-FARM-0028';
-  const initialContact = searchParams.get('contact') || '0812 3456 7890';
+  const initialToken = searchParams.get('token') || '';
+  const initialContact = searchParams.get('contact') || '';
 
   const [token, setToken] = useState(initialToken);
   const [contact, setContact] = useState(initialContact);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const cleanToken = token.trim().toUpperCase();
@@ -31,30 +31,33 @@ function MitraTokenForm() {
       return;
     }
 
-    if (!cleanContact || cleanContact.length < 6) {
+    if (!cleanContact || cleanContact.length < 8) {
       toast.error('Masukkan nomor HP atau email yang valid');
       return;
     }
 
     setIsSubmitting(true);
-    const isValid = verifyMitraToken(cleanToken, cleanContact);
+    try {
+      const res = await fetch('/api/auth/mitra/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: cleanToken, contact: cleanContact }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data?.error || 'Token mitra tidak valid');
+        setIsSubmitting(false);
+        return;
+      }
 
-    if (isValid) {
-      toast.success('Token mitra valid, kode verifikasi dikirimkan!');
+      setPendingMitraVerification(cleanToken, cleanContact);
+      toast.success('Token mitra terverifikasi! Masukkan kode OTP yang dikirim.');
       router.push(
         `/auth/mitra/verify?token=${encodeURIComponent(cleanToken)}&contact=${encodeURIComponent(cleanContact)}`
       );
-    } else {
-      // In demo mode, still allow proceed if token starts with FSC
-      if (cleanToken.startsWith('FSC-')) {
-        toast.success('Token mitra valid, kode verifikasi dikirimkan!');
-        router.push(
-          `/auth/mitra/verify?token=${encodeURIComponent(cleanToken)}&contact=${encodeURIComponent(cleanContact)}`
-        );
-      } else {
-        toast.error('Format token tidak valid. Gunakan format FSC-FARM-XXXX');
-        setIsSubmitting(false);
-      }
+    } catch {
+      toast.error('Gagal memvalidasi token mitra');
+      setIsSubmitting(false);
     }
   };
 
@@ -109,14 +112,14 @@ function MitraTokenForm() {
             data-name="Introduction"
           >
             <h1
-              className="font-bold text-[22px] text-[#172b59] leading-[1.2] font-sans"
-              data-node-id="18:69"
+              className="font-bold text-[22px] text-[#0f172a] leading-[1.2] font-sans"
+              data-node-id="437:1572"
             >
               Aktivasi Akun Mitra
             </h1>
             <p
-              className="font-normal text-[13.5px] text-[#7d8b9e] leading-[1.4] font-sans"
-              data-node-id="18:70"
+              className="font-normal text-[14px] text-[#64748b] leading-[1.4] font-sans"
+              data-node-id="437:1573"
             >
               Masukkan token mitra dan nomor HP / email yang terdaftar untuk
               melanjutkan.
@@ -136,13 +139,13 @@ function MitraTokenForm() {
             >
               <label
                 htmlFor="tokenInput"
-                className="font-bold text-[#172b59] text-[15px] font-sans"
-                data-node-id="18:72"
+                className="font-bold text-[#0f172a] text-[15px] font-sans"
+                data-node-id="437:1575"
               >
                 Token Mitra
               </label>
               <div
-                className="border border-[#e3e8ec] flex gap-[14px] h-[56px] items-center px-[16px] rounded-[8px] w-full focus-within:border-[#00566b] focus-within:ring-1 focus-within:ring-[#00566b]/20 transition-all bg-white"
+                className="bg-[#f4f7fa] border border-transparent flex gap-[14px] h-[58px] items-center px-[16px] rounded-[12px] w-full focus-within:bg-white focus-within:border-[#00629b] focus-within:ring-1 focus-within:ring-[#00629b]/20 transition-all"
                 data-node-id="18:73"
                 data-name="Input"
               >
@@ -160,7 +163,7 @@ function MitraTokenForm() {
                   type="text"
                   value={token}
                   onChange={(e) => setToken(e.target.value.toUpperCase())}
-                  placeholder="FSC-FARM-0028"
+                  placeholder="FSC-FARM-XXXX"
                   className="w-full bg-transparent font-medium text-[#35465d] text-[16px] tracking-wide outline-none font-sans placeholder:text-[#a0acb9]"
                   data-node-id="18:75"
                 />
@@ -169,7 +172,7 @@ function MitraTokenForm() {
                 className="font-normal text-[#7d8b9e] text-[12px] font-sans"
                 data-node-id="18:76"
               >
-                Contoh: FSC-FARM-0028
+                Format: FSC-FARM-XXXX (sesuai yang diterbitkan Admin)
               </p>
             </div>
 
@@ -181,13 +184,13 @@ function MitraTokenForm() {
             >
               <label
                 htmlFor="contactInput"
-                className="font-bold text-[#172b59] text-[15px] font-sans"
-                data-node-id="18:78"
+                className="font-bold text-[#0f172a] text-[15px] font-sans"
+                data-node-id="437:1582"
               >
                 Nomor HP / Email Terdaftar
               </label>
               <div
-                className="border border-[#e3e8ec] flex gap-[14px] h-[56px] items-center px-[16px] rounded-[8px] w-full focus-within:border-[#00566b] focus-within:ring-1 focus-within:ring-[#00566b]/20 transition-all bg-white"
+                className="bg-[#f4f7fa] border border-transparent flex gap-[14px] h-[58px] items-center px-[16px] rounded-[12px] w-full focus-within:bg-white focus-within:border-[#00629b] focus-within:ring-1 focus-within:ring-[#00629b]/20 transition-all"
                 data-node-id="18:79"
                 data-name="Input"
               >
@@ -222,32 +225,32 @@ function MitraTokenForm() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="bg-[#00566b] flex h-[54px] items-center justify-center rounded-[8px] w-full text-white font-semibold text-[16.5px] hover:bg-[#004758] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-[6px] disabled:opacity-50"
-              data-node-id="18:83"
+              className="bg-[#00629b] flex h-[56px] items-center justify-center rounded-[12px] w-full text-white font-semibold text-[16.5px] hover:bg-[#004f7d] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-[6px] disabled:opacity-50"
+              data-node-id="437:1588"
               data-name="Primary action"
             >
-              <span data-node-id="18:84">
+              <span data-node-id="437:1589">
                 {isSubmitting ? 'Mengirim...' : 'Kirim Kode Verifikasi'}
               </span>
             </button>
 
             {/* Token Info Box */}
             <div
-              className="bg-[#e4f4fe] flex gap-[14px] items-center p-[16px] rounded-[9px] w-full mt-[12px]"
-              data-node-id="18:85"
+              className="bg-[#f4f7fa] flex gap-[14px] items-center p-[16px] rounded-[16px] w-full mt-[12px]"
+              data-node-id="437:1590"
               data-name="Token information"
             >
               <div
-                className="bg-[#2698d7] flex items-center justify-center rounded-full shrink-0 size-[25px]"
-                data-node-id="18:86"
+                className="bg-[#0d9488] flex items-center justify-center rounded-full shrink-0 size-[25px]"
+                data-node-id="437:1591"
               >
                 <span className="font-bold text-white text-[16px] font-sans leading-none">
                   i
                 </span>
               </div>
               <p
-                className="flex-1 font-semibold text-[#35465d] text-[12px] leading-[1.45] font-sans"
-                data-node-id="18:88"
+                className="flex-1 font-semibold text-[#0f172a] text-[12px] leading-[1.45] font-sans"
+                data-node-id="437:1593"
               >
                 Token Mitra diberikan oleh tim Fiscycle setelah mitra resmi
                 terdaftar.

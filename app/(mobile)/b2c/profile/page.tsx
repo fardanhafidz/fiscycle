@@ -1,19 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useWastePointStore } from '@/store/useWastePointStore';
 import { useB2BCartStore } from '@/store/useB2BCartStore';
-import { resetAllStores } from '@/lib/demo/resetAllStores';
 import { formatNumberId, formatRupiah, formatDateId } from '@/lib/format';
 import {
   Award,
   QrCode,
   ShieldCheck,
   LogOut,
-  RotateCcw,
-  CheckCircle2,
   Package,
   ShoppingBag,
   MapPin,
@@ -24,30 +21,27 @@ import {
 export default function B2CProfilePage() {
   const router = useRouter();
   const { currentUser, logout } = useAuthStore();
-  const { wallets } = useWastePointStore();
+  const { getWalletByUserId } = useWastePointStore();
   const { orders } = useB2BCartStore();
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const wallet = wallets['WAL-0012'];
-  const balancePoints = wallet?.balancePoints ?? 450;
-  const totalKg = wallet?.totalWasteContributedKg ?? 45;
+  const wallet = currentUser?.id ? getWalletByUserId(currentUser.id) : undefined;
+  const balancePoints = wallet?.balancePoints ?? 0;
+  const totalKg = wallet?.totalWasteContributedKg ?? 0;
 
-  const userName = currentUser?.name || 'Ibu Sari Wulandari';
-  const userEmail = currentUser?.email || 'sari.wulandari@gmail.com';
-  const userPhone = currentUser?.phone || '0812-7777-0012';
-  const userAddress = 'Jl. Manyar Kertoarjo No. 21, Surabaya';
+  const userName = currentUser?.name || 'Pelanggan B2C';
+  const userEmail = currentUser?.email || '-';
+  const userPhone = currentUser?.phone || '-';
+  const userAddress = currentUser?.address || 'Alamat belum diatur';
 
   // Past household fish orders
-  const b2cOrders = orders.filter((o) => o.buyerChannel === 'b2c');
+  const b2cOrders = orders.filter(
+    (o) =>
+      o.buyerChannel === 'b2c' &&
+      (!currentUser?.id || o.buyerUserId === currentUser.id)
+  );
 
-  const handleReset = () => {
-    resetAllStores({ keepSession: true });
-    setToastMessage('Data demo berhasil di-reset ke kondisi awal.');
-    setTimeout(() => setToastMessage(null), 3000);
-  };
-
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     router.push('/auth/login');
   };
 
@@ -80,16 +74,6 @@ export default function B2CProfilePage() {
           </div>
         </div>
       </div>
-
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="px-4 mt-3">
-          <div className="bg-[#e5f8ef] border border-[#a1e5cb] text-[#0e8a5b] p-3 rounded-[8px] text-[11.5px] font-semibold flex items-center gap-2 shadow-xs transition-all">
-            <CheckCircle2 className="size-4 shrink-0" />
-            <span>{toastMessage}</span>
-          </div>
-        </div>
-      )}
 
       {/* QR Member Card */}
       <div className="px-4 -mt-3">
@@ -197,14 +181,6 @@ export default function B2CProfilePage() {
 
       {/* System Actions */}
       <div className="px-4 mt-6 space-y-2">
-        <button
-          onClick={handleReset}
-          className="w-full py-2.5 rounded-[8px] bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.99] shadow-xs"
-        >
-          <RotateCcw className="size-3.5 text-slate-400" />
-          <span>Reset Data Demo</span>
-        </button>
-
         <button
           onClick={handleLogout}
           className="w-full py-2.5 rounded-[8px] bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.99]"

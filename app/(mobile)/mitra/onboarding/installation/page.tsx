@@ -26,23 +26,35 @@ function InstalasiFlowContent() {
   );
 
   // Form states for Screen 14
-  const [date, setDate] = useState('18 Juli 2025');
+  const [date, setDate] = useState(() => new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10));
   const [timeSlot, setTimeSlot] = useState('09:00 - 12:00 WIB');
-  const [contactPerson, setContactPerson] = useState('Budi (0812-3456-7890)');
+  const [contactPerson, setContactPerson] = useState('');
   const [notes, setNotes] = useState('');
 
-  const handleConfirmSchedule = (e: React.FormEvent) => {
+  const handleConfirmSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsScheduled(true);
-    toast.success('Jadwal instalasi berhasil dikonfirmasi!');
+    try {
+      await fetch('/api/mitra/onboarding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          step: 'installation',
+          schedule: { date, timeSlot, contactPerson, notes },
+        }),
+      });
+      setIsScheduled(true);
+      toast.success('Jadwal instalasi berhasil dikonfirmasi!');
+    } catch {
+      toast.error('Gagal menyimpan jadwal instalasi');
+    }
   };
 
   // Screen 15: Instalasi Terjadwal
   if (isScheduled) {
     return (
       <div
-        className="w-full min-h-screen bg-gradient-to-b from-white via-white via-[68%] to-[#edf7fb] flex flex-col justify-between pb-8 select-none"
-        data-node-id="32:5009"
+        className="w-full min-h-screen bg-white flex flex-col justify-between pb-8 select-none"
+        data-node-id="437:1872"
         data-name="Instalasi Terjadwal"
       >
         <div>
@@ -393,7 +405,7 @@ function InstalasiFlowContent() {
             {/* Submit Button */}
             <button
               type="submit"
-              className="bg-[#008d91] flex gap-[10px] h-[46px] items-center justify-center rounded-[7px] w-full text-white font-semibold text-[14px] hover:bg-[#007b7f] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-3"
+              className="bg-[#00629b] flex gap-[10px] h-[46px] items-center justify-center rounded-[12px] w-full text-white font-semibold text-[14px] hover:bg-[#004f7d] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-3"
             >
               <span>Konfirmasi Jadwal</span>
               <ArrowRight className="size-[17px]" />

@@ -3,73 +3,86 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Home, ClipboardList, Recycle } from 'lucide-react';
 import { useB2BCartStore } from '@/store/useB2BCartStore';
-import { ShoppingBag, Scale, Award, ShoppingCart, User } from 'lucide-react';
 
 export default function B2CBottomNavbar() {
   const pathname = usePathname();
   const { b2cCart } = useB2BCartStore();
+  const totalCartKg = b2cCart.reduce((acc, item) => acc + item.quantityKg, 0);
 
-  const totalCartCount = b2cCart.reduce((acc, item) => acc + item.quantityKg, 0);
+  // Hide bottom bar on focused sub-screens like product detail & checkout (3.03, 3.04) that have dedicated sticky action CTAs
+  if (pathname.startsWith('/b2c/products/') || pathname.startsWith('/b2c/checkout')) {
+    return null;
+  }
 
   const navItems = [
     {
-      label: 'Belanja',
-      href: '/b2c',
-      icon: ShoppingBag,
-      isActive: pathname === '/b2c' || pathname === '/b2c/marketplace',
+      label: 'Beranda',
+      href: '/b2c/marketplace',
+      icon: Home,
+      isActive:
+        pathname === '/b2c' ||
+        pathname === '/b2c/marketplace' ||
+        pathname.startsWith('/b2c/farms'),
+      badge: null as string | null,
     },
     {
-      label: 'Setor Sampah',
-      href: '/b2c/waste',
-      icon: Scale,
-      isActive: pathname.startsWith('/b2c/waste'),
+      label: 'Pesanan',
+      href: '/b2c/orders',
+      icon: ClipboardList,
+      isActive: pathname.startsWith('/b2c/orders'),
+      badge: totalCartKg > 0 ? `${totalCartKg} kg` : null,
     },
     {
-      label: 'Poin Sirkular',
-      href: '/b2c/points',
-      icon: Award,
-      isActive: pathname.startsWith('/b2c/points') || pathname === '/b2c/wallet',
-    },
-    {
-      label: 'Keranjang',
-      href: '/b2c/checkout',
-      icon: ShoppingCart,
-      isActive: pathname.startsWith('/b2c/checkout'),
-      badge: totalCartCount > 0 ? `${totalCartCount} kg` : null,
-    },
-    {
-      label: 'Profil',
-      href: '/b2c/profile',
-      icon: User,
-      isActive: pathname.startsWith('/b2c/profile'),
+      label: 'Sirkular',
+      href: '/b2c/wallet',
+      icon: Recycle,
+      isActive:
+        pathname.startsWith('/b2c/wallet') ||
+        pathname.startsWith('/b2c/points') ||
+        pathname.startsWith('/b2c/waste') ||
+        pathname.startsWith('/b2c/profile'),
+      badge: null,
     },
   ];
 
   return (
-    <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[416px] z-50">
-      <div className="bg-white/90 backdrop-blur-xl border border-slate-200/90 shadow-xl rounded-3xl px-2 py-2 flex items-center justify-around">
+    <nav
+      aria-label="Navigasi Utama Pembeli"
+      className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 bg-white border-t border-[#e2e8f0] h-[72px] px-3 flex items-center"
+    >
+      <div className="grid grid-cols-3 w-full">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-1 py-1 px-2.5 rounded-2xl relative transition-all duration-200 ${
-                item.isActive
-                  ? 'bg-[#008d91] text-white shadow-xs scale-[1.02]'
-                  : 'text-[#71859c] hover:text-[#173251] hover:bg-slate-100/50'
-              }`}
+              className="flex flex-col items-center justify-center gap-1 py-1.5 relative transition-colors"
             >
               <div className="relative">
-                <Icon className="size-4" />
+                <Icon
+                  className={`size-[22px] ${
+                    item.isActive ? 'text-[#00629b]' : 'text-[#475569]'
+                  }`}
+                  strokeWidth={item.isActive ? 2.2 : 1.75}
+                />
                 {item.badge && (
-                  <span className="absolute -top-1.5 -right-3 bg-rose-500 text-white text-[8px] font-bold px-1 rounded-full leading-tight">
+                  <span className="absolute -top-1.5 -right-5 bg-[#00629b] text-white text-[9px] font-bold px-1.5 rounded-full leading-tight">
                     {item.badge}
                   </span>
                 )}
               </div>
-              <span className="text-[10px] font-semibold leading-none">{item.label}</span>
+              <span
+                className={`text-[12px] leading-[16px] ${
+                  item.isActive
+                    ? 'font-semibold text-[#00629b]'
+                    : 'font-medium text-[#475569]'
+                }`}
+              >
+                {item.label}
+              </span>
             </Link>
           );
         })}

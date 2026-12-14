@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Bell, ChevronDown } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useMitraStore } from '@/store/useMitraStore';
@@ -14,80 +15,70 @@ interface MitraHeaderProps {
 export function MitraHeader({ showGreeting = true }: MitraHeaderProps) {
   const currentUser = useAuthStore((s) => s.currentUser);
   const farm = useMitraStore((s) => s.farm);
+  const ponds = useMitraStore((s) => s.ponds);
 
-  const firstName = currentUser?.name ? currentUser.name.split(' ')[0] : 'Budi';
-  const partnerToken = farm.partnerToken || 'FSC-FARM-0028';
+  const fullName = currentUser?.name || 'Mitra';
+  const initial = fullName.trim().charAt(0).toUpperCase() || 'M';
+  const farmName = farm.name || 'Tambak Mitra';
+  const criticalCount = ponds.filter((p) => p.status === 'Kritis').length;
 
   return (
-    <header className="bg-white border-b border-slate-100 sticky top-0 z-40 select-none">
-      {/* Brand Bar (Figma Node 35:5243) */}
-      <div className="flex items-center justify-between px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          {/* Hamburger Drawer Menu Trigger */}
+    <header className="bg-white border-b border-[#e7eff4] sticky top-0 z-40 select-none">
+      {/* Brand Bar (Figma 171:161 / 69:72075) */}
+      <div className="flex h-[46px] items-center justify-between pl-[11px] pr-[16px]">
+        <Link href="/mitra/dashboard" className="flex items-center">
+          <Image
+            src="/images/desktop-brand-logo.png"
+            alt="Fiscycle"
+            width={87}
+            height={36}
+            className="h-[36px] w-auto object-contain"
+            priority
+          />
+        </Link>
+
+        {/* Right Header Actions: Menu + Notifications */}
+        <div className="flex items-center gap-[12px]">
           <MitraDrawerMenu />
-
-          {/* Fiscycle Brand Logo & Name */}
-          <Link href="/mitra/dashboard" className="flex items-center gap-1.5 group">
-            <div className="relative size-7 flex items-center justify-center">
-              <svg viewBox="0 0 34 34" fill="none" className="size-full">
-                <path
-                  d="M8 12C13 7 21 8 26 12C20 10 14 11 8 12Z"
-                  fill="#00B4D8"
-                />
-                <path
-                  d="M6 17C12 11 22 11 28 17C21 15 13 15 6 17Z"
-                  fill="#0077B6"
-                />
-                <path
-                  d="M9 22C14 26 22 25 27 22C21 23 15 23 9 22Z"
-                  fill="#03045E"
-                />
-              </svg>
-            </div>
-            <span className="font-extrabold text-[#00629b] text-[19px] tracking-tight group-hover:text-[#00566b] transition-colors">
-              Fiscycle
-            </span>
-          </Link>
-        </div>
-
-        {/* Right Action Icons: Token Pill + Notification Bell */}
-        <div className="flex items-center gap-2">
-          <span className="hidden sm:inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-            {partnerToken}
-          </span>
 
           <Link
             href="/mitra/insights"
-            className="relative size-8 rounded-full flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-colors"
+            className="relative flex size-7 items-center justify-center rounded-full text-[#173251] hover:bg-[#f3f9fc] transition-colors"
             aria-label="Notifikasi dan Peringatan"
           >
-            <Bell className="size-[19px]" />
-            <span className="absolute top-1 right-1 size-2 rounded-full bg-[#f34860] ring-2 ring-white animate-pulse" />
+            <Bell className="size-[19px]" strokeWidth={1.9} />
+            {criticalCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#f34860] px-1 text-[9px] font-bold text-white ring-2 ring-white">
+                {criticalCount}
+              </span>
+            )}
           </Link>
         </div>
       </div>
 
-      {/* Farm Greeting & Selector (Figma Node 35:5251) */}
+      {/* Account Context Bar (Figma 69:73104 / 69:72087) */}
       {showGreeting && (
-        <div className="px-4 pb-2.5 pt-0.5 flex flex-col gap-0.5 border-t border-slate-50">
-          <p className="font-extrabold text-[#173251] text-[17px] leading-tight">
-            Halo, {firstName}! 👋
-          </p>
-
-          <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between px-[16px] pt-[3px] pb-[12px]">
+          <div className="flex flex-col gap-[2px]">
             <Link
-              href="/mitra/profile"
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#173251] hover:text-[#00629b] transition-colors"
+              href="/mitra/farms"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#173251] hover:text-[#00629b] transition-colors leading-normal"
             >
-              <span>{farm.name || 'Tambak Makmur'}</span>
-              <ChevronDown className="size-3 text-slate-500" />
+              <span>{farmName}</span>
+              <ChevronDown className="size-3 text-[#173251]" />
             </Link>
-
-            <div className="inline-flex items-center gap-1.5 text-[9px] text-[#8192a5]">
-              <span className="size-1.5 rounded-full bg-[#14b97c] animate-pulse" />
-              <span>Data sensor diperbarui 2 menit lalu</span>
-            </div>
+            <p className="text-[9px] font-normal text-[#8192a5] leading-normal">
+              Mitra {farmName} · {fullName}
+            </p>
           </div>
+
+          <Link
+            href="/mitra/profile"
+            className="flex size-[28px] shrink-0 items-center justify-center rounded-full bg-[#e2f3fc] text-[11px] font-bold text-[#00629b] hover:bg-[#cdeafc] transition-colors"
+            aria-label="Profil Mitra"
+          >
+            {initial}
+          </Link>
         </div>
       )}
     </header>

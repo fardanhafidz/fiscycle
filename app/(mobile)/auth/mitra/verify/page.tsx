@@ -3,17 +3,20 @@
 import { Suspense, useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/store/useAuthStore';
 
 function MitraVerifyForm() {
   const router = useRouter();
-  const verifyMitraOtp = useAuthStore((state) => state.verifyMitraOtp);
+  const searchParams = useSearchParams();
+  const pendingToken = useAuthStore((s) => s.pendingMitraToken);
+  const pendingContact = useAuthStore((s) => s.pendingMitraContact);
+  const token = searchParams.get('token') || pendingToken || '';
+  const contact = searchParams.get('contact') || pendingContact || '';
 
-  // Figma default OTP demo digits: 1, 7, 7, 0, 1, 3
-  const [digits, setDigits] = useState<string[]>(['1', '7', '7', '0', '1', '3']);
+  const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [countdown, setCountdown] = useState<number>(28);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -56,7 +59,7 @@ function MitraVerifyForm() {
     inputRefs.current[Math.min(pasted.length, 5)]?.focus();
   };
 
-  const handleVerify = (e: React.FormEvent) => {
+  const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = digits.join('');
 
@@ -66,14 +69,23 @@ function MitraVerifyForm() {
     }
 
     setIsSubmitting(true);
-    const ok = verifyMitraOtp(code);
+    try {
+      const res = await fetch('/api/auth/mitra/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, code }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data?.error || 'Kode verifikasi salah atau kedaluwarsa');
+        setIsSubmitting(false);
+        return;
+      }
 
-    if (ok || code === '177013') {
       toast.success('Akun mitra berhasil diverifikasi!');
-      // Navigate to Screen 11 (Selamat Datang, Mitra Disetujui)
       router.push('/mitra/onboarding');
-    } else {
-      toast.error('Kode verifikasi salah (Gunakan kode demo: 177013 atau 123456)');
+    } catch {
+      toast.error('Gagal memverifikasi kode OTP');
       setIsSubmitting(false);
     }
   };
@@ -129,14 +141,14 @@ function MitraVerifyForm() {
             data-name="Introduction"
           >
             <h1
-              className="font-bold text-[22px] text-[#172b59] leading-[1.2] font-sans"
-              data-node-id="18:100"
+              className="font-bold text-[22px] text-[#0f172a] leading-[1.2] font-sans"
+              data-node-id="437:1615"
             >
               Verifikasi Akun Mitra
             </h1>
             <p
-              className="font-normal text-[13.5px] text-[#7d8b9e] leading-[1.4] font-sans"
-              data-node-id="18:101"
+              className="font-normal text-[13.5px] text-[#64748b] leading-[1.4] font-sans"
+              data-node-id="437:1616"
             >
               Masukkan kode verifikasi yang dikirim ke nomor HP / email terdaftar.
             </p>
@@ -173,7 +185,7 @@ function MitraVerifyForm() {
               {digits.map((digit, idx) => (
                 <div
                   key={idx}
-                  className="border-[1.5px] border-[#e3e8ec] flex flex-1 h-[64px] items-center justify-center rounded-[6px] focus-within:border-[#00566b] focus-within:ring-1 focus-within:ring-[#00566b]/20 transition-all bg-white"
+                  className="bg-[#f4f7fa] border-[1.5px] border-transparent flex flex-1 h-[64px] items-center justify-center rounded-[12px] focus-within:bg-white focus-within:border-[#00629b] focus-within:ring-1 focus-within:ring-[#00629b]/20 transition-all"
                   data-node-id={`18:10${5 + idx}`}
                   data-name="Code digit"
                 >
@@ -209,10 +221,19 @@ function MitraVerifyForm() {
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  if (countdown === 0) {
-                    setCountdown(30);
-                    toast.success('Kode baru telah dikirimkan ulang');
+                onClick={async () => {
+                  if (countdown === 0 && token && contact) {
+                    const res = await fetch('/api/auth/mitra/token', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ token, contact }),
+                    });
+                    if (res.ok) {
+                      setCountdown(30);
+                      toast.success('Kode baru telah dikirimkan ulang');
+                    } else {
+                      toast.error('Gagal mengirim ulang kode');
+                    }
                   }
                 }}
                 disabled={countdown > 0}
@@ -229,8 +250,8 @@ function MitraVerifyForm() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="bg-[#00566b] flex h-[54px] items-center justify-center rounded-[8px] w-full text-white font-semibold text-[17px] hover:bg-[#004758] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-[10px] disabled:opacity-50"
-              data-node-id="18:120"
+              className="bg-[#00629b] flex h-[54px] items-center justify-center rounded-[12px] w-full text-white font-semibold text-[17px] hover:bg-[#004f7d] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-[10px] disabled:opacity-50"
+              data-node-id="437:1633"
               data-name="Primary action"
             >
               <span data-node-id="18:121">
@@ -240,13 +261,13 @@ function MitraVerifyForm() {
 
             {/* Activation Confirmation Banner */}
             <div
-              className="bg-[#e1f7f3] flex gap-[14px] items-center p-[15px] rounded-[9px] w-full mt-[10px]"
-              data-node-id="18:122"
+              className="bg-[#e6f7f4] flex gap-[14px] items-center p-[15px] rounded-[12px] w-full mt-[10px]"
+              data-node-id="437:1635"
               data-name="Activation confirmation"
             >
               <div
-                className="bg-[#08b784] flex items-center justify-center rounded-full shrink-0 size-[32px] shadow-2xs"
-                data-node-id="18:123"
+                className="bg-[#0d9488] flex items-center justify-center rounded-full shrink-0 size-[32px] shadow-2xs"
+                data-node-id="437:1636"
               >
                 <div className="relative size-[20px]" data-node-id="18:154">
                   <Image

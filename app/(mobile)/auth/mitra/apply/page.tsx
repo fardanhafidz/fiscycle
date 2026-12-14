@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAdminStore } from '@/store/useAdminStore';
 import type { FishSpecies } from '@/lib/types';
 
 const SPECIES_OPTIONS: FishSpecies[] = ['Nila', 'Bandeng', 'Lele', 'Udang Vaname'];
@@ -19,10 +18,10 @@ const SCALE_OPTIONS = [
 
 export default function FormPengajuanCalonMitra() {
   const router = useRouter();
-  const { createLeadFromApplication } = useAdminStore();
 
   const [fullName, setFullName] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  const [email, setEmail] = useState('');
   const [farmName, setFarmName] = useState('');
   const [farmLocation, setFarmLocation] = useState('');
   const [fishSpecies, setFishSpecies] = useState('');
@@ -31,7 +30,7 @@ export default function FormPengajuanCalonMitra() {
   const [additionalNotes, setAdditionalNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (fullName.trim().length < 3) {
@@ -62,20 +61,30 @@ export default function FormPengajuanCalonMitra() {
     setIsSubmitting(true);
 
     try {
-      createLeadFromApplication({
-        ownerName: fullName.trim(),
-        farmName: farmName.trim(),
-        city: farmLocation.trim().split(',')[0]?.trim() || 'Lamongan',
-        province: 'Jawa Timur',
-        phone: whatsapp.trim().startsWith('0') ? whatsapp.trim() : `0${whatsapp.trim()}`,
-        email: `${fullName.toLowerCase().replace(/\s+/g, '')}@example.com`,
-        areaM2: 2000,
-        pondCount: pondCount ? parseInt(pondCount, 10) || 4 : 4,
-        primarySpecies: (fishSpecies as FishSpecies) || 'Nila',
+      const res = await fetch('/api/auth/mitra/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ownerName: fullName.trim(),
+          farmName: farmName.trim(),
+          city: farmLocation.trim().split(',')[0]?.trim() || farmLocation.trim(),
+          province: 'Jawa Timur',
+          phone: whatsapp.trim().startsWith('0') ? whatsapp.trim() : `0${whatsapp.trim()}`,
+          email: email.trim(),
+          areaM2: 2000,
+          pondCount: pondCount ? parseInt(pondCount, 10) || 4 : 4,
+          primarySpecies: (fishSpecies as FishSpecies) || 'Nila',
+        }),
       });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data?.error || 'Gagal mengirim pengajuan, silakan coba lagi');
+        setIsSubmitting(false);
+        return;
+      }
 
       toast.success('Pengajuan kemitraan berhasil dikirim!');
-      router.push('/auth/mitra/apply/success');
+      router.push(`/auth/mitra/apply/success?id=${encodeURIComponent(data.lead?.id || '')}`);
     } catch {
       toast.error('Gagal mengirim pengajuan, silakan coba lagi');
       setIsSubmitting(false);
@@ -604,7 +613,7 @@ export default function FormPengajuanCalonMitra() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="bg-gradient-to-r from-[#006a8a] to-[#0dae94] flex gap-[10px] h-[47px] items-center justify-center rounded-[7px] w-full text-white font-bold text-[15px] hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer shadow-sm mt-[6px] disabled:opacity-50"
+              className="bg-[#00629b] flex gap-[10px] h-[47px] items-center justify-center rounded-[12px] w-full text-white font-bold text-[15px] hover:bg-[#004f7d] active:scale-[0.99] transition-all cursor-pointer shadow-sm mt-[6px] disabled:opacity-50"
               data-node-id="13:1523"
               data-name="Button"
             >

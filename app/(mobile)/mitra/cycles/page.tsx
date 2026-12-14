@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useMitraStore } from '@/store/useMitraStore';
+import { MitraHeader } from '@/components/mitra/MitraHeader';
+import { toast } from 'sonner';
 import {
   Search,
   Plus,
@@ -10,6 +12,7 @@ import {
   Lightbulb,
   ArrowUpRight,
   Fish,
+  X,
 } from 'lucide-react';
 import type { CycleStage } from '@/lib/types';
 
@@ -69,10 +72,16 @@ const STAGE_THEMES: Record<
 };
 
 export default function MitraCyclesPage() {
-  const { farm, ponds } = useMitraStore();
+  const { farm, ponds, updatePond } = useMitraStore();
   const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
   const [selectedSpecies, setSelectedSpecies] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [cycleModalOpen, setCycleModalOpen] = useState(false);
+  const [cyclePondId, setCyclePondId] = useState('');
+  const [cycleStage, setCycleStage] = useState<CycleStage>('Tebar Benih');
+  const [savingCycle, setSavingCycle] = useState(false);
+
+  const criticalPond = ponds.find((p) => p.status === 'Kritis' || p.status === 'Perhatian');
 
   // Extended view for demonstration including seeded ponds
   const filteredPonds = ponds.filter((p) => {
@@ -98,9 +107,10 @@ export default function MitraCyclesPage() {
   const hasCriticalPond = ponds.some((p) => p.status === 'Kritis');
 
   return (
-    <div className="min-h-screen bg-[#f3f9fc] pb-24 text-[#173251] font-sans antialiased">
+    <div className="min-h-screen bg-[#f3f9fc] pb-20 text-[#173251] font-sans antialiased">
+      <MitraHeader showGreeting={true} />
       {/* Top Breadcrumb */}
-      <div className="px-4 pt-4 pb-2">
+      <div className="px-3 pt-4 pb-1">
         <p className="text-[10px] font-normal text-[#8192a5]">
           Kolam &amp; Ikan › <span className="text-[#173251] font-medium">Siklus Budidaya</span>
         </p>
@@ -120,11 +130,15 @@ export default function MitraCyclesPage() {
       <div className="px-4 mt-2 flex flex-col gap-2">
         <button
           type="button"
-          onClick={() => alert('Fitur tambah siklus baru akan segera dibuka')}
-          className="w-full bg-[#00629b] hover:bg-[#005180] text-white font-bold text-[11px] min-h-[38px] rounded-[7px] flex items-center justify-center gap-1.5 shadow-sm transition active:scale-[0.99]"
+          onClick={() => {
+            setCyclePondId(ponds[0]?.id || '');
+            setCycleStage('Tebar Benih');
+            setCycleModalOpen(true);
+          }}
+          className="w-full bg-[#00629b] hover:bg-[#005180] text-white font-bold text-[11px] min-h-[38px] rounded-[7px] flex items-center justify-center gap-1.5 shadow-sm transition active:scale-[0.99] cursor-pointer"
         >
           <Plus className="size-3.5" />
-          <span>+ Tambah Siklus</span>
+          <span>Perbarui Fase Siklus</span>
         </button>
         <button
           type="button"
@@ -305,17 +319,17 @@ export default function MitraCyclesPage() {
       </div>
 
       {/* Notice Banner: Perlu Perhatian */}
-      {hasCriticalPond && (
+      {hasCriticalPond && criticalPond && (
         <div className="px-4 mt-4">
           <div className="bg-[#fff3df] border border-[#fde68a] rounded-[8px] p-3 flex gap-2.5 items-start shadow-xs">
             <Lightbulb className="size-5 text-[#f69b23] shrink-0 mt-0.5" />
             <div className="flex-1 text-[11px]">
               <p className="font-bold text-[#f69b23] text-[12px]">Perlu Perhatian</p>
               <p className="text-[#173251] mt-0.5 leading-relaxed">
-                Tinjau kondisi Kolam 2. DO rendah (3,2 mg/L ↓) perlu ditangani sebelum melanjutkan pakan sore.
+                Tinjau kondisi {criticalPond.name} ({criticalPond.status}). Pastikan kualitas air stabil sebelum melanjutkan pakan.
               </p>
               <Link
-                href="/mitra/ponds/POND-02"
+                href={`/mitra/ponds/${criticalPond.id}`}
                 className="inline-block mt-1 font-bold text-[#00629b] text-[10px] hover:underline"
               >
                 Lihat kondisi kolam →
@@ -344,6 +358,86 @@ export default function MitraCyclesPage() {
           </div>
         </div>
       </div>
+
+      {cycleModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!cyclePondId || savingCycle) return;
+              setSavingCycle(true);
+              try {
+                await updatePond(cyclePondId, {
+                  cycleStage,
+                  stockedDate: new Date().toISOString().slice(0, 10),
+                });
+                toast.success('Fase siklus budidaya diperbarui!');
+                setCycleModalOpen(false);
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : 'Gagal memperbarui siklus.');
+              } finally {
+                setSavingCycle(false);
+              }
+            }}
+            className="bg-white rounded-2xl w-full max-w-sm p-4 space-y-3 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-[15px] font-bold text-[#173251]">Perbarui Siklus Kolam</h3>
+              <button
+                type="button"
+                onClick={() => setCycleModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-600"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-semibold text-slate-600">Pilih Kolam</span>
+              <select
+                value={cyclePondId}
+                onChange={(e) => setCyclePondId(e.target.value)}
+                className="w-full h-10 px-2.5 border border-slate-200 rounded-lg text-[13px] bg-white"
+              >
+                {ponds.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.species})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-semibold text-slate-600">Fase Budidaya</span>
+              <select
+                value={cycleStage}
+                onChange={(e) => setCycleStage(e.target.value as CycleStage)}
+                className="w-full h-10 px-2.5 border border-slate-200 rounded-lg text-[13px] bg-white"
+              >
+                {STAGE_ORDER.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCycleModalOpen(false)}
+                className="flex-1 h-10 rounded-lg border border-slate-200 text-[12px] font-semibold text-slate-600"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingCycle}
+                className="flex-1 h-10 rounded-lg bg-[#00629b] text-white text-[12px] font-semibold disabled:opacity-60"
+              >
+                {savingCycle ? 'Menyimpan...' : 'Simpan Fase'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

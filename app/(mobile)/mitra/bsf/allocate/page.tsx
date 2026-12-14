@@ -14,12 +14,11 @@ import {
 function AllocateBsfFeedContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const defaultBatchId = searchParams.get('batchId') || 'BSF-04';
-
   const { bsfBatches, ponds, allocateBsfToPond } = useMitraStore();
+  const defaultBatchId = searchParams.get('batchId') || bsfBatches[0]?.id || '';
 
   const [selectedBatchId, setSelectedBatchId] = useState(defaultBatchId);
-  const [selectedPondId, setSelectedPondId] = useState('POND-01');
+  const [selectedPondId, setSelectedPondId] = useState(ponds[0]?.id || '');
   const [amountKg, setAmountKg] = useState<number>(15);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -32,10 +31,10 @@ function AllocateBsfFeedContent() {
 
   const costSavingsIdr = amountKg * 8500; // Est. penghematan pakan komersial
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedBatch) {
-      toast.error('Pilih batch BSF yang valid');
+    if (!selectedBatch || !selectedPond) {
+      toast.error('Pilih batch BSF dan kolam tujuan yang valid');
       return;
     }
     if (amountKg <= 0) {
@@ -48,13 +47,17 @@ function AllocateBsfFeedContent() {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      allocateBsfToPond(selectedBatch.id, selectedPond.id, amountKg);
+    try {
+      await allocateBsfToPond(selectedBatch.id, selectedPond.id, amountKg);
       toast.success(
         `Alokasi ${amountKg} kg Maggot BSF berhasil ditambahkan ke ${selectedPond.name}!`
       );
       router.push('/mitra/bsf');
-    }, 400);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal mengalokasikan pakan BSF.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

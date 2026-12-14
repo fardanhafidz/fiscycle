@@ -2,230 +2,245 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import { ChevronLeft, CheckCircle2, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
 import { useMitraStore } from '@/store/useMitraStore';
-import {
-  Brain,
-  Sparkles,
-  AlertTriangle,
-  CheckCircle2,
-  TrendingUp,
-  RotateCw,
-  Lightbulb,
-  ChevronRight,
-} from 'lucide-react';
+import { formatReading } from '@/lib/format';
+
+type InsightFilter = 'semua' | 'kritis' | 'perhatian';
+type HorizonKey = '30' | '60' | '120';
 
 export default function MitraInsightsPage() {
   const { ponds, resolvePondAlert } = useMitraStore();
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [resolving, setResolving] = useState(false);
+  const [filter, setFilter] = useState<InsightFilter>('semua');
+  const [horizon, setHorizon] = useState<HorizonKey>('30');
 
-  // Check if Pond 2 (or any pond) is critical/attention
-  const criticalPond = ponds.find((p) => p.status === 'Kritis' || p.status === 'Perhatian');
+  const alertPonds = ponds.filter(
+    (p) => p.status === 'Kritis' || p.status === 'Perhatian'
+  );
 
-  const handleApplyResolution = (pondId: string) => {
-    setResolving(true);
-    setTimeout(() => {
-      resolvePondAlert(pondId);
-      setResolving(false);
-      setToastMessage(`Rekomendasi AI berhasil diterapkan pada ${pondId}! Aerator aktif dan kadar DO kembali normal.`);
-      setTimeout(() => setToastMessage(null), 4000);
-    }, 1000);
+  const filteredPonds = alertPonds.filter((p) => {
+    if (filter === 'kritis') return p.status === 'Kritis';
+    if (filter === 'perhatian') return p.status === 'Perhatian';
+    return true;
+  });
+
+  const criticalCount = alertPonds.filter((p) => p.status === 'Kritis').length;
+  const warningCount = alertPonds.filter((p) => p.status === 'Perhatian').length;
+
+  const handleResolve = async (pondId: string, pondName: string) => {
+    try {
+      await resolvePondAlert(pondId);
+      toast.success(`Rekomendasi AI diterapkan pada ${pondName}`, {
+        description: 'Status kolam diperbarui ke Baik di database.',
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal memperbarui status.');
+    }
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f9fc] pb-24 text-[#173251] font-sans antialiased">
-      {/* Breadcrumb */}
-      <div className="px-4 pt-4 pb-2">
-        <p className="text-[10px] font-normal text-[#8192a5]">
-          Ekosistem Mitra › <span className="text-[#173251] font-medium">Insight &amp; Rekomendasi AI</span>
-        </p>
-      </div>
+    <div className="flex flex-col bg-[#f8fafc] min-h-full text-[#0f172a]">
+      {/* Header (Figma 437:3452) */}
+      <header className="bg-white border-b border-[#e2e8f0] px-4 py-3.5 grid grid-cols-12 items-center sticky top-0 z-30">
+        <div className="col-span-2">
+          <Link
+            href="/mitra/dashboard"
+            aria-label="Kembali ke Beranda"
+            className="size-9 rounded-full bg-[#f1f5f9] flex items-center justify-center text-[#0f172a] hover:bg-[#e2e8f0] transition-colors"
+          >
+            <ChevronLeft className="size-5" />
+          </Link>
+        </div>
+        <h1 className="col-span-8 text-center text-[16px] font-semibold text-[#0f172a]">
+          Insight &amp; Rekomendasi
+        </h1>
+        <div className="col-span-2" />
+      </header>
 
-      {/* Page Heading */}
-      <div className="px-4 py-2">
-        <div className="flex items-center gap-2">
-          <span className="p-1 rounded-[6px] bg-[#e2f3fc] text-[#00629b]">
-            <Brain className="size-5" />
-          </span>
-          <h1 className="text-[22px] font-bold text-[#173251] tracking-tight">
-            Insight &amp; Rekomendasi AI
-          </h1>
+      <div className="p-4 flex flex-col gap-4">
+        {/* Filter Tabs (Figma 437:3460) */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+          <button
+            type="button"
+            onClick={() => setFilter('semua')}
+            className={`h-8 px-3.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+              filter === 'semua'
+                ? 'bg-[#0c6b98] text-white'
+                : 'bg-white border border-[#e2e8f0] text-[#0f172a]'
+            }`}
+          >
+            Semua ({alertPonds.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilter('kritis')}
+            className={`h-8 px-3.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+              filter === 'kritis'
+                ? 'bg-[#0c6b98] text-white'
+                : 'bg-white border border-[#e2e8f0] text-[#0f172a]'
+            }`}
+          >
+            Kritis ({criticalCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilter('perhatian')}
+            className={`h-8 px-3.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+              filter === 'perhatian'
+                ? 'bg-[#0c6b98] text-white'
+                : 'bg-white border border-[#e2e8f0] text-[#0f172a]'
+            }`}
+          >
+            Perhatian ({warningCount})
+          </button>
         </div>
-        <p className="text-[12px] text-[#71859c] mt-0.5 leading-snug">
-          Diagnostik preventif cerdas, deteksi anomali telemetri, dan saran manajemen pakan harian.
-        </p>
-      </div>
 
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="px-4 mt-2">
-          <div className="bg-[#e5f8ef] border border-[#a1e5cb] text-[#0e8a5b] p-3 rounded-[8px] text-[11.5px] font-semibold flex items-center gap-2 shadow-xs transition-all">
-            <CheckCircle2 className="size-4 shrink-0" />
-            <span>{toastMessage}</span>
-          </div>
-        </div>
-      )}
-
-      {/* Summary Metrics */}
-      <div className="px-4 mt-3 grid grid-cols-3 gap-2 text-center">
-        <div className="bg-white border border-[#e7eff4] rounded-[8px] p-2.5 shadow-xs">
-          <p className="text-[18px] font-bold text-[#00629b]">3</p>
-          <p className="text-[10px] font-semibold text-[#5a718c] mt-0.5">Rekomendasi</p>
-        </div>
-        <div className="bg-white border border-[#e7eff4] rounded-[8px] p-2.5 shadow-xs">
-          <p className="text-[18px] font-bold text-rose-600">
-            {criticalPond ? 1 : 0}
-          </p>
-          <p className="text-[10px] font-semibold text-[#5a718c] mt-0.5">Anomali Kritis</p>
-        </div>
-        <div className="bg-white border border-[#e7eff4] rounded-[8px] p-2.5 shadow-xs">
-          <p className="text-[18px] font-bold text-[#14b97c]">2</p>
-          <p className="text-[10px] font-semibold text-[#5a718c] mt-0.5">Optimasi Pakan</p>
-        </div>
-      </div>
-
-      {/* Critical Anomaly AI Card */}
-      {criticalPond ? (
-        <div className="px-4 mt-4">
-          <div className="bg-gradient-to-b from-[#fff5f5] to-white border-2 border-rose-200 rounded-[12px] p-4 shadow-xs space-y-3">
-            <div className="flex items-start justify-between">
-              <div className="flex items-start gap-2">
-                <span className="p-1.5 rounded-full bg-rose-100 text-rose-600 mt-0.5 shrink-0">
-                  <AlertTriangle className="size-4" />
-                </span>
-                <div>
-                  <span className="bg-rose-100 text-rose-700 font-bold text-[9.5px] px-2 py-0.5 rounded-[4px]">
-                    ANOMALI KRITIS TERDETEKSI
-                  </span>
-                  <h2 className="text-[14px] font-bold text-[#173251] mt-1">
-                    {criticalPond.name} — Oksigen Terlarut Rendah ({criticalPond.telemetry.dissolvedOxygenMgL.toFixed(1)} mg/L ↓)
-                  </h2>
-                </div>
-              </div>
+        {/* Critical / Warning Insight Cards */}
+        {filteredPonds.length === 0 ? (
+          <div className="bg-[#e6f7f4] border border-[#69caaa] rounded-2xl p-5 flex items-center gap-3">
+            <div className="size-10 rounded-full bg-[#0d9488] text-white flex items-center justify-center shrink-0">
+              <CheckCircle2 className="size-5" />
             </div>
-
-            <div className="bg-white/80 border border-rose-100 rounded-[8px] p-3 space-y-1.5 text-[11px]">
-              <p className="font-bold text-[#742a2a] flex items-center gap-1">
-                <Sparkles className="size-3 text-[#dd6b20]" />
-                Diagnostik Akar Masalah (Root-Cause):
-              </p>
-              <p className="text-[#7d3c3c] leading-relaxed">
-                Biomassa ikan mencapai {criticalPond.harvest.estimatedBiomassKg} kg dengan kenaikan suhu air siang hari ke {criticalPond.telemetry.temperatureC}°C, mempercepat konsumsi oksigen respirasi dan dekomposisi bahan organik dasar.
-              </p>
-            </div>
-
-            <div className="space-y-1.5 text-[11px]">
-              <p className="font-bold text-[#173251]">Tindakan Terarah yang Direkomendasikan:</p>
-              <div className="space-y-1 text-[#5b738e]">
-                <div className="flex items-center gap-2">
-                  <span className="size-4 rounded-full bg-[#00629b] text-white flex items-center justify-center font-bold text-[9px]">1</span>
-                  <span>Nyalakan 2 kincir aerator cadangan selama minimal 3 jam.</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="size-4 rounded-full bg-[#00629b] text-white flex items-center justify-center font-bold text-[9px]">2</span>
-                  <span>Tunda pemberian pakan sore selama 2 jam untuk hindari beban amonia.</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="size-4 rounded-full bg-[#00629b] text-white flex items-center justify-center font-bold text-[9px]">3</span>
-                  <span>Alokasikan 15 kg pakan maggot BSF berprotein tinggi saat air kembali stabil.</span>
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={() => handleApplyResolution(criticalPond.id)}
-              disabled={resolving}
-              className="w-full bg-[#00629b] hover:bg-[#005180] text-white font-bold text-[12px] min-h-[42px] rounded-[7px] flex items-center justify-center gap-2 transition active:scale-[0.99] shadow-xs disabled:opacity-50"
-            >
-              <RotateCw className={`size-3.5 ${resolving ? 'animate-spin' : ''}`} />
-              {resolving ? 'Menerapkan Tindakan AI...' : 'Terapkan Rekomendasi & Pulihkan Kolam'}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="px-4 mt-4">
-          <div className="bg-[#e5f8ef] border border-[#a1e5cb] rounded-[10px] p-3.5 flex items-center gap-2.5">
-            <CheckCircle2 className="size-5 text-[#14b97c] shrink-0" />
             <div>
-              <p className="text-[12.5px] font-bold text-[#0e8a5b]">
-                Semua Kolam dalam Kondisi Optimal
+              <p className="text-[14px] font-semibold text-[#0f172a]">
+                Semua Anomali Telah Ditangani
               </p>
-              <p className="text-[10.5px] text-[#247053]">
-                Tidak ada anomali telemetri yang memerlukan intervensi segera saat ini.
+              <p className="text-[12px] text-[#64748b]">
+                Tidak ada peringatan kritis atau perhatian pada kolam aktif Anda.
               </p>
             </div>
           </div>
-        </div>
-      )}
+        ) : (
+          filteredPonds.map((pond) => {
+            const isCrit = pond.status === 'Kritis';
+            return (
+              <article
+                key={pond.id}
+                className="bg-white border border-[#e2e8f0] rounded-2xl p-3.5 flex flex-col gap-3"
+              >
+                <div className="aspect-video relative rounded-xl overflow-hidden bg-[#ebf5fa]">
+                  <Image
+                    src={pond.imageUrl || '/images/pond-2.jpg'}
+                    alt={pond.name}
+                    fill
+                    className="object-cover"
+                    sizes="360px"
+                  />
+                  <div
+                    className={`absolute bottom-2.5 left-2.5 rounded-full px-3 py-0.5 border inline-flex items-center gap-1.5 ${
+                      isCrit
+                        ? 'bg-[#fee2e2] border-[#dc2626]'
+                        : 'bg-[#fef3c7] border-[#d97706]'
+                    }`}
+                  >
+                    <span
+                      className={`size-1.5 rounded-full ${
+                        isCrit ? 'bg-[#dc2626]' : 'bg-[#d97706]'
+                      }`}
+                    />
+                    <span className="text-[11px] font-medium text-[#0f172a]">
+                      {pond.telemetry.dissolvedOxygenMgL != null
+                        ? `DO ${formatReading(pond.telemetry.dissolvedOxygenMgL, 1)} mg/L`
+                        : `pH ${formatReading(pond.telemetry.ph, 1)} • ${formatReading(pond.telemetry.temperatureC, 1)}°C`}{' '}
+                      • {pond.status}
+                    </span>
+                  </div>
 
-      {/* Insight 2: Optimasi Pakan Maggot BSF */}
-      <div className="px-4 mt-4">
-        <div className="bg-white border border-[#e7eff4] rounded-[10px] p-3.5 shadow-xs space-y-2.5">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-2">
-              <span className="p-1 rounded-[5px] bg-[#e5f8ef] text-[#14b97c]">
-                <TrendingUp className="size-4" />
-              </span>
-              <div>
-                <span className="bg-[#e5f8ef] text-[#14b97c] font-bold text-[9px] px-1.5 py-0.5 rounded-[3px]">
-                  OPTIMASI PAKAN
-                </span>
-                <h3 className="text-[13px] font-bold text-[#173251] mt-0.5">
-                  Tingkatkan Rasio Maggot BSF Kolam 1 ke 40%
-                </h3>
-              </div>
-            </div>
-          </div>
+                  <span className="absolute bottom-2.5 right-2.5 bg-[#ebf5fa] border border-[#0284c7]/40 rounded-full px-2.5 py-0.5 text-[11px] font-medium text-[#0f172a]">
+                    {(() => {
+                      const ts = pond.sensor?.readings?.[0]?.timestamp || pond.telemetry.recordedAt;
+                      return ts
+                        ? new Date(ts).toLocaleTimeString('id-ID', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : 'Live';
+                    })()}
+                  </span>
+                </div>
 
-          <p className="text-[11px] text-[#5b738e] leading-relaxed">
-            Ikan nila di Kolam 1 berada pada siklus hari ke-45 (pembesaran cepat). Peningkatan porsi maggot segar berprotein 42% dapat mempercepat pertumbuhan bobot harian (ADG) hingga <strong>+0,4 g/ekor/hari</strong> dan menekan FCR ke 1,28.
-          </p>
+                <h2 className="text-[14px] font-semibold text-[#0f172a]">
+                  {pond.name} • {pond.status}
+                </h2>
 
-          <div className="pt-1">
-            <Link
-              href="/mitra/bsf/allocate?batchId=BSF-04"
-              className="w-full bg-[#f3f9fc] hover:bg-[#e2f3fc] border border-[#a9c9db] text-[#00629b] font-bold text-[11px] py-1.5 rounded-[5px] flex items-center justify-center gap-1 transition"
-            >
-              Alokasikan Pakan Maggot Sekarang
-              <ChevronRight className="size-3" />
-            </Link>
-          </div>
-        </div>
-      </div>
+                <p className="text-[13px] text-[#64748b] leading-[18px]">
+                  {pond.activeInsight?.summary ||
+                    (pond.sensor?.issues?.length
+                      ? pond.sensor.issues.join(' · ')
+                      : 'Parameter air memerlukan penyesuaian pakan & sirkulasi.')}
+                </p>
 
-      {/* Insight 3: Proyeksi Panen & Harga Pasar */}
-      <div className="px-4 mt-3">
-        <div className="bg-white border border-[#e7eff4] rounded-[10px] p-3.5 shadow-xs space-y-2.5">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-2">
-              <span className="p-1 rounded-[5px] bg-[#f0ebfa] text-[#7e42d6]">
-                <Lightbulb className="size-4" />
-              </span>
-              <div>
-                <span className="bg-[#f0ebfa] text-[#7e42d6] font-bold text-[9px] px-1.5 py-0.5 rounded-[3px]">
-                  PROYEKSI PASAR
-                </span>
-                <h3 className="text-[13px] font-bold text-[#173251] mt-0.5">
-                  Permintaan Ikan Nila Super Naik Menjelang Akhir Pekan
-                </h3>
-              </div>
-            </div>
-          </div>
+                {/* Horizon Selector */}
+                <div className="flex items-center gap-1.5">
+                  {(
+                    [
+                      { key: '30', label: '+30 Menit' },
+                      { key: '60', label: '+60 Menit' },
+                      { key: '120', label: '+120 Menit' },
+                    ] as const
+                  ).map((h) => (
+                    <button
+                      key={h.key}
+                      type="button"
+                      onClick={() => setHorizon(h.key)}
+                      className={`h-8 px-3 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+                        horizon === h.key
+                          ? 'bg-[#0f172a] text-white'
+                          : 'bg-[#f8fafc] border border-[#e2e8f0] text-[#0f172a]'
+                      }`}
+                    >
+                      {h.label}
+                    </button>
+                  ))}
+                </div>
 
-          <p className="text-[11px] text-[#5b738e] leading-relaxed">
-            Data permintaan B2B Horeka Surabaya mengindikasikan lonjakan kebutuhan ikan nila 300-400g sebesar 35%. Menjadwalkan panen parsial Kolam 4 pada 15 Nov akan menjamin serapan 100% pada harga puncak Rp 40.000/kg.
-          </p>
+                {/* Telemetry Summary Box */}
+                <div className="bg-[#fee2e2]/60 rounded-xl px-3 py-2 flex flex-col gap-0.5">
+                  <p className="text-[11px] font-semibold text-[#0f172a]">
+                    Pembacaan Saat Ini (Horizon Analisis +{horizon}m)
+                  </p>
+                  <p className="text-[11px] font-medium text-[#0f172a] leading-[16px]">
+                    pH {formatReading(pond.telemetry.ph, 1)} • Suhu {formatReading(pond.telemetry.temperatureC, 1)}°C • Kekeruhan {formatReading(pond.telemetry.turbidityNtu, 1)} NTU • DO:{' '}
+                    {pond.telemetry.dissolvedOxygenMgL != null
+                      ? `${formatReading(pond.telemetry.dissolvedOxygenMgL, 1)} mg/L`
+                      : 'Belum tersedia'}
+                  </p>
+                </div>
 
-          <div className="pt-1">
-            <Link
-              href="/mitra/harvest"
-              className="w-full bg-[#f3f9fc] hover:bg-[#e2f3fc] border border-[#a9c9db] text-[#00629b] font-bold text-[11px] py-1.5 rounded-[5px] flex items-center justify-center gap-1 transition"
-            >
-              Lihat Penawaran Pembeli di Pasar
-              <ChevronRight className="size-3" />
-            </Link>
-          </div>
-        </div>
+                {/* Action Steps */}
+                <ul className="flex flex-col gap-1.5 text-[13px] text-[#0f172a]">
+                  <li className="flex items-center gap-2">
+                    <Sparkles className="size-4 text-[#0c6b98] shrink-0" />
+                    <span>1. Periksa sirkulasi air &amp; sumber kekeruhan/suhu kolam</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="size-4 text-[#0d9488] shrink-0" />
+                    <span>2. Buka analisis AI lengkap untuk proyeksi {horizon} menit</span>
+                  </li>
+                </ul>
+
+                <div className="flex gap-2">
+                  <Link
+                    href={`/mitra/ponds/${pond.id}`}
+                    className="flex-1 h-11 rounded-full bg-white border border-[#0c6b98] text-[#0c6b98] text-[13px] font-semibold flex items-center justify-center"
+                  >
+                    Buka Analisis AI
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => handleResolve(pond.id, pond.name)}
+                    className="flex-1 h-11 rounded-full bg-[#0c6b98] hover:bg-[#09577c] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <CheckCircle2 className="size-4" />
+                    <span>Tandai Ditangani</span>
+                  </button>
+                </div>
+              </article>
+            );
+          })
+        )}
       </div>
     </div>
   );

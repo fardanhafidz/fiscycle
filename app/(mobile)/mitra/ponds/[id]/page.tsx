@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useMitraStore } from '@/store/useMitraStore';
 import { toast } from 'sonner';
+import { formatReading } from '@/lib/format';
+import type { FishSpecies, CycleStage } from '@/lib/types';
 import {
   CheckCircle2,
   AlertCircle,
@@ -14,20 +16,28 @@ import {
   BarChart3,
   Sparkles,
   Cpu,
-  ArrowLeft,
+  ChevronLeft,
   Clock,
   RefreshCw,
+  X,
 } from 'lucide-react';
 
 function PondDetailContent() {
   const params = useParams<{ id: string }>();
-  const pondId = params?.id || 'POND-01';
+  const pondId = params?.id || '';
 
-  const { farm, ponds, resolvePondAlert } = useMitraStore();
-  const pond = ponds.find((p) => p.id === pondId) || ponds[0];
+  const { farm, ponds, resolvePondAlert, updatePond } = useMitraStore();
+  const pond = ponds.find((p) => p.id === pondId);
 
   const [activeSection, setActiveSection] = useState<'ringkasan' | 'air' | 'pakan' | 'panen' | 'aktivitas'>('ringkasan');
   const [isResolving, setIsResolving] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editSpecies, setEditSpecies] = useState<FishSpecies>('Nila');
+  const [editArea, setEditArea] = useState('');
+  const [editPop, setEditPop] = useState('');
+  const [editStage, setEditStage] = useState<CycleStage>('Pertumbuhan');
 
   // AI Forecaster State (Water Quality Models A/B/C + DSS)
   const [aiLoading, setAiLoading] = useState(false);
@@ -37,11 +47,7 @@ function PondDetailContent() {
     ph: number;
     temperature_c: number;
     turbidity_ntu: number;
-  }>>([
-    { horizon_minutes: 30, ph: 7.35, temperature_c: 28.9, turbidity_ntu: 25.4 },
-    { horizon_minutes: 60, ph: 7.32, temperature_c: 29.1, turbidity_ntu: 26.2 },
-    { horizon_minutes: 120, ph: 7.28, temperature_c: 29.3, turbidity_ntu: 27.5 },
-  ]);
+  }>>([]);
   const [aiRecommendations, setAiRecommendations] = useState<Array<{
     title: string;
     action: string;
@@ -53,11 +59,13 @@ function PondDetailContent() {
     setAiLoading(true);
     try {
       const q = new URLSearchParams({
-        ph: String(pond.telemetry.ph),
-        temperatureC: String(pond.telemetry.temperatureC),
-        turbidityNtu: String(pond.telemetry.turbidityNtu),
-        doMgL: String(pond.telemetry.dissolvedOxygenMgL),
+        ph: String(pond.telemetry.ph ?? 7.2),
+        temperatureC: String(pond.telemetry.temperatureC ?? 28.5),
+        turbidityNtu: String(pond.telemetry.turbidityNtu ?? 12),
       });
+      if (pond.telemetry.dissolvedOxygenMgL != null) {
+        q.set('doMgL', String(pond.telemetry.dissolvedOxygenMgL));
+      }
 
       const res = await fetch(`/api/ai/recommend/${pond.id}?${q.toString()}`);
       if (res.ok) {
@@ -78,8 +86,11 @@ function PondDetailContent() {
   };
 
   useEffect(() => {
-    fetchWaterForecast();
-  }, [pondId, pond?.telemetry.dissolvedOxygenMgL, pond?.status]);
+    if (pond) {
+      fetchWaterForecast();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pond?.id, pond?.telemetry.ph, pond?.telemetry.temperatureC, pond?.status]);
 
   if (!pond) {
     return (
@@ -92,70 +103,95 @@ function PondDetailContent() {
     );
   }
 
+  const doVal = pond.telemetry.dissolvedOxygenMgL;
+  const nh3Val = pond.telemetry.ammoniaMgL;
+  const phVal = pond.telemetry.ph;
+  const tempVal = pond.telemetry.temperatureC;
+  const turbVal = pond.telemetry.turbidityNtu;
+  const tdsVal = pond.telemetry.tdsPpm;
+
   const isCritical = pond.status === 'Kritis';
   const isWarning = pond.status === 'Perhatian';
 
-  const handleResolveAlert = () => {
+  const handleResolveAlert = async () => {
     setIsResolving(true);
-    setTimeout(() => {
-      resolvePondAlert(pond.id);
-      setIsResolving(false);
+    try {
+      await resolvePondAlert(pond.id);
       toast.success(
-        `✅ Anomali ${pond.name} berhasil ditangani! Aerasi diaktifkan dan DO meningkat ke 5,6 mg/L (Aman).`
+        `Anomali ${pond.name} berhasil ditangani dan status kolam diperbarui di database.`
       );
-    }, 400);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal memperbarui status kolam.');
+    } finally {
+      setIsResolving(false);
+    }
+  };
+
+  const openEditModal = () => {
+    setEditName(pond.name);
+    setEditSpecies(pond.species);
+    setEditArea(String(pond.areaM2));
+    setEditPop(String(pond.initialPopulation));
+    setEditStage(pond.cycleStage);
+    setEditOpen(true);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingEdit || !editName.trim()) return;
+    setSavingEdit(true);
+    try {
+      await updatePond(pond.id, {
+        name: editName.trim(),
+        species: editSpecies,
+        areaM2: Number(editArea) || pond.areaM2,
+        initialPopulation: Number(editPop) || pond.initialPopulation,
+        cycleStage: editStage,
+      });
+      toast.success('Konfigurasi kolam berhasil diperbarui!');
+      setEditOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal menyimpan konfigurasi kolam.');
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f9fc] pb-24 text-[#173251] font-sans antialiased">
-      {/* Top Breadcrumb & Back */}
-      <div className="px-4 pt-4 pb-2 flex items-center justify-between">
-        <Link
-          href="/mitra/ponds"
-          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#00629b] hover:underline"
-        >
-          <ArrowLeft className="size-3.5" />
-          <span>Daftar Kolam</span>
-        </Link>
-        <p className="text-[10px] font-normal text-[#8192a5]">
-          {farm.name} › <span className="text-[#173251] font-medium">{pond.name}</span>
-        </p>
-      </div>
-
-      {/* Page Heading & Status Badge */}
-      <div className="px-4 py-2">
-        <div className="flex items-center justify-between">
-          <h1 className="text-[22px] font-bold text-[#173251] tracking-tight">
+    <div className="min-h-screen bg-[#f8fafc] pb-20 text-[#0f172a] font-sans antialiased">
+      {/* Clean Daylight Top Bar */}
+      <header className="bg-white border-b border-[#e2e8f0] px-4 py-3.5 grid grid-cols-12 items-center sticky top-0 z-30">
+        <div className="col-span-2">
+          <Link
+            href="/mitra/ponds"
+            aria-label="Kembali ke Kolam"
+            className="size-9 rounded-full bg-[#f1f5f9] flex items-center justify-center text-[#0f172a] hover:bg-[#e2e8f0] transition-colors"
+          >
+            <ChevronLeft className="size-5" />
+          </Link>
+        </div>
+        <div className="col-span-8 text-center">
+          <h1 className="text-[16px] font-semibold text-[#0f172a] leading-tight">
             {pond.name}
           </h1>
+          <p className="text-[11px] font-medium text-[#64748b] truncate">
+            {farm.name} · {pond.species} · H-{pond.cycleDay}
+          </p>
+        </div>
+        <div className="col-span-2 flex justify-end">
           <span
-            className={`px-2.5 py-1 rounded-[5px] text-[10px] font-bold flex items-center gap-1.5 ${
+            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
               isCritical
-                ? 'bg-[#fdebea] text-[#f34860] border border-[#fecdd3]'
+                ? 'bg-[#fee2e2] text-[#dc2626]'
                 : isWarning
-                ? 'bg-[#fff3df] text-[#f69b23] border border-[#fde68a]'
-                : 'bg-[#e5f8ef] text-[#14b97c] border border-[#a7f3d0]'
+                ? 'bg-[#fef3c7] text-[#d97706]'
+                : 'bg-[#e6f7f4] text-[#0d9488]'
             }`}
           >
-            <span
-              className={`size-2 rounded-full ${
-                isCritical
-                  ? 'bg-[#f34860] animate-pulse'
-                  : isWarning
-                  ? 'bg-[#f69b23]'
-                  : 'bg-[#14b97c]'
-              }`}
-            />
             {pond.status}
           </span>
         </div>
-        <p className="text-[11px] text-[#8192a5] mt-0.5">
-          {farm.name} · {pond.species} · Hari ke-{pond.cycleDay}
-        </p>
-        <p className="text-[10px] text-[#14b97c] font-medium mt-1">
-          ● Diperbarui 2 menit lalu
-        </p>
-      </div>
+      </header>
 
       {/* Main Action Buttons */}
       <div className="px-4 mt-2 space-y-2">
@@ -237,7 +273,7 @@ function PondDetailContent() {
               </div>
               <div className="mt-2">
                 <p className="text-[21px] font-bold text-[#173251] leading-none">
-                  {pond.telemetry.ph.toFixed(1).replace('.', ',')}
+                  {phVal != null ? phVal.toFixed(1).replace('.', ',') : 'Belum tersedia'}
                 </p>
                 <p className="text-[10px] font-bold text-[#173251] mt-1">pH Air</p>
                 <p className="text-[9px] text-[#8192a5]">Optimal (6,5 - 8,5)</p>
@@ -251,10 +287,10 @@ function PondDetailContent() {
               </div>
               <div className="mt-2">
                 <p className="text-[21px] font-bold text-[#173251] leading-none">
-                  {pond.telemetry.temperatureC.toFixed(1).replace('.', ',')} °C
+                  {tempVal != null ? `${tempVal.toFixed(1).replace('.', ',')} °C` : 'Belum tersedia'}
                 </p>
                 <p className="text-[10px] font-bold text-[#173251] mt-1">Suhu Air</p>
-                <p className="text-[9px] text-[#8192a5]">Normal (28 - 30 °C)</p>
+                <p className="text-[9px] text-[#8192a5]">Normal (24 - 32 °C)</p>
               </div>
             </div>
           </div>
@@ -263,23 +299,27 @@ function PondDetailContent() {
             {/* DO (Dissolved Oxygen) */}
             <div
               className={`rounded-[8px] p-3 shadow-xs flex flex-col justify-between border ${
-                pond.telemetry.dissolvedOxygenMgL < 4.0
+                doVal == null
+                  ? 'bg-slate-50 border-[#e7eff4]'
+                  : doVal < 4.0
                   ? 'bg-[#fdebea] border-[#fecdd3]'
-                  : pond.telemetry.dissolvedOxygenMgL < 5.0
+                  : doVal < 5.0
                   ? 'bg-[#fff3df] border-[#fde68a]'
                   : 'bg-white border-[#e7eff4]'
               }`}
             >
               <div
                 className={`size-7 rounded-full flex items-center justify-center ${
-                  pond.telemetry.dissolvedOxygenMgL < 4.0
+                  doVal == null
+                    ? 'bg-slate-200 text-slate-500'
+                    : doVal < 4.0
                     ? 'bg-rose-200 text-[#f34860]'
-                    : pond.telemetry.dissolvedOxygenMgL < 5.0
+                    : doVal < 5.0
                     ? 'bg-amber-200 text-[#f69b23]'
                     : 'bg-[#e5f8ef] text-[#14b97c]'
                 }`}
               >
-                {pond.telemetry.dissolvedOxygenMgL < 5.0 ? (
+                {doVal != null && doVal < 5.0 ? (
                   <AlertCircle className="size-4" />
                 ) : (
                   <CheckCircle2 className="size-4" />
@@ -287,25 +327,29 @@ function PondDetailContent() {
               </div>
               <div className="mt-2">
                 <p
-                  className={`text-[21px] font-bold leading-none ${
-                    pond.telemetry.dissolvedOxygenMgL < 4.0
-                      ? 'text-[#f34860]'
-                      : 'text-[#173251]'
+                  className={`font-bold leading-none ${
+                    doVal == null
+                      ? 'text-[14px] text-[#64748b]'
+                      : doVal < 4.0
+                      ? 'text-[21px] text-[#f34860]'
+                      : 'text-[21px] text-[#173251]'
                   }`}
                 >
-                  {pond.telemetry.dissolvedOxygenMgL.toFixed(1).replace('.', ',')} mg/L
+                  {doVal != null ? `${doVal.toFixed(1).replace('.', ',')} mg/L` : 'Belum tersedia'}
                 </p>
                 <p className="text-[10px] font-bold text-[#173251] mt-1">
                   Oksigen Air (DO)
                 </p>
                 <p
                   className={`text-[9px] ${
-                    pond.telemetry.dissolvedOxygenMgL < 4.0
+                    doVal != null && doVal < 4.0
                       ? 'text-[#f34860] font-semibold'
                       : 'text-[#8192a5]'
                   }`}
                 >
-                  {pond.telemetry.dissolvedOxygenMgL < 4.0
+                  {doVal == null
+                    ? 'Sensor DO belum terpasang'
+                    : doVal < 4.0
                     ? 'Rendah (Target > 5,0)'
                     : 'Optimal (Aman)'}
                 </p>
@@ -319,10 +363,12 @@ function PondDetailContent() {
               </div>
               <div className="mt-2">
                 <p className="text-[21px] font-bold text-[#173251] leading-none">
-                  {pond.telemetry.turbidityNtu} NTU
+                  {turbVal != null ? `${formatReading(turbVal, 1)} NTU` : 'Belum tersedia'}
                 </p>
                 <p className="text-[10px] font-bold text-[#173251] mt-1">Kekeruhan</p>
-                <p className="text-[9px] text-[#8192a5]">Perlu perhatian</p>
+                <p className="text-[9px] text-[#8192a5]">
+                  {tdsVal != null ? `TDS ${Math.round(tdsVal)} ppm` : 'Sensor kekeruhan'}
+                </p>
               </div>
             </div>
           </div>
@@ -335,13 +381,13 @@ function PondDetailContent() {
               </div>
               <div>
                 <p className="text-[15px] font-bold text-[#173251] leading-tight">
-                  {pond.telemetry.ammoniaMgL} mg/L
+                  {nh3Val != null ? `${nh3Val} mg/L` : 'Belum tersedia'}
                 </p>
                 <p className="text-[10px] font-bold text-[#173251]">Nitrit &amp; Amonia</p>
               </div>
             </div>
             <span className="text-[9.5px] px-2 py-0.5 rounded-[4px] bg-[#e2f3fc] text-[#00629b] font-medium">
-              Ambang Aman (&lt; 0,05)
+              {nh3Val != null ? 'Ambang Aman (< 0,05)' : 'Sensor NH₃ belum tersedia'}
             </span>
           </div>
         </div>
@@ -481,26 +527,30 @@ function PondDetailContent() {
               </div>
               <div>
                 <p className="text-[13px] font-bold text-[#173251]">
-                  FSC-SENSOR-{pond.id.replace('POND-', '00')}
+                  {pond.id}
                 </p>
                 <p className="text-[10px] text-[#8192a5]">
-                  Sensor DO &amp; Kualitas Air LoRa
+                  {pond.sensor ? `${pond.sensor.sourceType.toUpperCase()} Live Telemetry` : 'Sensor Kualitas Air'}
                 </p>
               </div>
             </div>
 
             <span className="px-2 py-0.5 rounded-[4px] text-[9.5px] font-semibold bg-[#e5f8ef] text-[#14b97c]">
-              Online
+              {pond.sensor?.health === 'offline' ? 'Offline' : 'Online'}
             </span>
           </div>
 
           <p className="text-[10px] text-[#8192a5] pt-1 border-t border-slate-100">
-            Data diterima 2 menit lalu · Sinyal LoRa Kuat (-68 dBm)
+            Sinkronisasi:{' '}
+            {(() => {
+              const ts = pond.sensor?.readings?.[0]?.timestamp || pond.telemetry.recordedAt;
+              return ts ? new Date(ts).toLocaleString('id-ID') : 'Live';
+            })()}
           </p>
         </div>
       </div>
 
-      {/* Riwayat Kualitas Air (7-Day / 24-Hour Trend SVG Chart) */}
+      {/* Riwayat Kualitas Air (Dynamic Chart from telemetryHistory) */}
       <div className="px-4 mt-4">
         <div className="bg-white border border-[#e7eff4] rounded-[10px] p-3 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
@@ -509,65 +559,65 @@ function PondDetailContent() {
                 Riwayat Kualitas Air
               </h3>
               <p className="text-[9px] text-[#8192a5]">
-                Oksigen terlarut (mg/L) — 7 hari terakhir
+                Tren suhu (°C) dari {pond.telemetryHistory.length} pembacaan terakhir
               </p>
             </div>
             <span className="text-[10px] text-[#00629b] font-bold">
-              24 jam terakhir ⌄
+              Real-time Telemetry
             </span>
           </div>
 
-          <p className="text-[9px] text-[#00629b]">
-            <span className="font-bold">— DO {pond.name}</span> &nbsp;&nbsp;
-            <span className="text-[#14b97c] font-bold">- - Batas aman: 5,0 mg/L</span>
-          </p>
+          {(() => {
+            const pts = pond.telemetryHistory
+              .map((h) => ({ label: h.dayLabel, val: h.temperatureC ?? h.ph ?? 0 }))
+              .filter((p) => Number.isFinite(p.val) && p.val > 0);
+            if (pts.length < 2) {
+              return (
+                <p className="text-[11px] text-[#64748b] py-6 text-center bg-slate-50 rounded-md border border-slate-100">
+                  Belum ada riwayat multi-titik yang tersimpan untuk kolam ini.
+                </p>
+              );
+            }
+            const vals = pts.map((p) => p.val);
+            const minV = Math.min(...vals) - 0.5;
+            const maxV = Math.max(...vals) + 0.5;
+            const span = Math.max(1, maxV - minV);
+            const poly = pts
+              .map((p, idx) => {
+                const x = Math.round((idx / (pts.length - 1)) * 300);
+                const y = Math.round(90 - ((p.val - minV) / span) * 75);
+                return `${x},${y}`;
+              })
+              .join(' ');
+            const lastPt = pts[pts.length - 1];
+            const lastY = Math.round(90 - ((lastPt.val - minV) / span) * 75);
 
-          {/* SVG Sparkline Chart */}
-          <div className="relative w-full h-[140px] bg-slate-50/60 rounded-md p-2 flex items-center justify-center overflow-hidden border border-slate-100">
-            {/* Grid & Threshold Line */}
-            <div className="absolute inset-x-2 top-[50%] border-b border-dashed border-[#14b97c] z-10">
-              <span className="absolute right-1 -top-3.5 text-[8px] font-bold text-[#14b97c]">
-                5,0 mg/L
-              </span>
-            </div>
+            return (
+              <>
+                <div className="relative w-full h-[140px] bg-slate-50/60 rounded-md p-2 flex items-center justify-center overflow-hidden border border-slate-100">
+                  <svg className="w-full h-full overflow-visible" viewBox="0 0 300 100" preserveAspectRatio="none">
+                    <polyline
+                      fill="none"
+                      stroke={isCritical ? '#f34860' : '#00629b'}
+                      strokeWidth="2.5"
+                      points={poly}
+                    />
+                    <circle cx="300" cy={lastY} r="4" fill={isCritical ? '#f34860' : '#14b97c'} />
+                  </svg>
+                </div>
+                <div className="flex items-center justify-between text-[8px] text-[#8192a5] px-1">
+                  <span>{pts[0].label}</span>
+                  <span>{pts[Math.floor(pts.length / 2)].label}</span>
+                  <span className="font-bold text-[#173251]">{lastPt.label} ({lastPt.val.toFixed(1)}°C)</span>
+                </div>
+              </>
+            );
+          })()}
 
-            {/* SVG Path */}
-            <svg
-              className="w-full h-full overflow-visible"
-              viewBox="0 0 300 100"
-              preserveAspectRatio="none"
-            >
-              {/* Trend line */}
-              <polyline
-                fill="none"
-                stroke={isCritical ? '#f34860' : '#00629b'}
-                strokeWidth="2.5"
-                points="0,40 45,35 90,45 135,30 180,50 225,65 270,85 300,80"
-              />
-              {/* Highlight points */}
-              <circle cx="270" cy="85" r="4" fill="#f34860" />
-              <circle cx="300" cy="80" r="4" fill={isCritical ? '#f34860' : '#14b97c'} />
-            </svg>
-          </div>
-
-          <div className="flex items-center justify-between text-[8px] text-[#8192a5] px-1">
-            <span>Sen</span>
-            <span>Sel</span>
-            <span>Rab</span>
-            <span>Kam</span>
-            <span>Jum</span>
-            <span>Sab</span>
-            <span className="font-bold text-[#173251]">Sekarang</span>
-          </div>
-
-          <p
-            className={`text-[10px] ${
-              isCritical ? 'text-[#f34860]' : 'text-[#14b97c]'
-            }`}
-          >
+          <p className={`text-[10px] ${isCritical ? 'text-[#f34860]' : 'text-[#14b97c]'}`}>
             {isCritical
-              ? '↓ DO menurun di bawah batas aman. Pembacaan terakhir: 3,2 mg/L.'
-              : '✓ Kadar DO terpantau stabil di ambang optimal 5,6 mg/L.'}
+              ? `Perhatian diperlukan pada ${pond.name}. Cek pH (${formatReading(phVal, 1)}), Suhu (${formatReading(tempVal, 1)}°C), dan Kekeruhan (${formatReading(turbVal, 1)} NTU).`
+              : `Kondisi air terpantau stabil (${formatReading(tempVal, 1)}°C, pH ${formatReading(phVal, 1)}).`}
           </p>
         </div>
       </div>
@@ -581,8 +631,8 @@ function PondDetailContent() {
             </h3>
             <button
               type="button"
-              onClick={() => toast.info('Mode edit konfigurasi kolam')}
-              className="text-[10px] text-[#00629b] font-medium hover:underline"
+              onClick={openEditModal}
+              className="text-[10px] text-[#00629b] font-medium hover:underline cursor-pointer"
             >
               Edit →
             </button>
@@ -699,27 +749,140 @@ function PondDetailContent() {
           <div className="space-y-1.5 text-[11px]">
             <div className="flex items-center justify-between">
               <span className="text-[#8192a5]">
-                {isCritical ? 'Peringatan DO rendah' : 'Status aerasi normal'}
+                {isCritical ? 'Peringatan kualitas air aktif' : 'Status air normal'}
               </span>
               <span
                 className={`font-semibold ${
                   isCritical ? 'text-[#f34860]' : 'text-[#14b97c]'
                 }`}
               >
-                2 menit lalu
+                {pond.status}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#8192a5]">Data sensor diperbarui</span>
-              <span className="font-semibold text-[#173251]">2 menit lalu</span>
+              <span className="text-[#8192a5]">Sinkronisasi sensor</span>
+              <span className="font-semibold text-[#173251]">
+                {(() => {
+                  const ts = pond.sensor?.readings?.[0]?.timestamp || pond.telemetry.recordedAt;
+                  return ts
+                    ? new Date(ts).toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : 'Live';
+                })()}
+              </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#8192a5]">Pemberian pakan pagi</span>
-              <span className="font-semibold text-[#173251]">08.00 · Selesai</span>
+              <span className="text-[#8192a5]">Realisasi pakan hari ini</span>
+              <span className="font-semibold text-[#173251]">
+                {pond.feed.realizedTodayKg} / {pond.feed.dailyTargetKg} kg
+              </span>
             </div>
           </div>
         </div>
       </div>
+
+      {editOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveEdit}
+            className="bg-white rounded-2xl w-full max-w-sm p-4 space-y-3 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-[15px] font-bold text-[#173251]">
+                Edit Konfigurasi Kolam
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-600"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <label className="block space-y-1">
+              <span className="text-[11px] font-semibold text-slate-600">Nama Kolam</span>
+              <input
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full h-10 px-3 border border-slate-200 rounded-lg text-[13px]"
+              />
+            </label>
+
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-semibold text-slate-600">Komoditas</span>
+                <select
+                  value={editSpecies}
+                  onChange={(e) => setEditSpecies(e.target.value as FishSpecies)}
+                  className="w-full h-10 px-2 border border-slate-200 rounded-lg text-[13px] bg-white"
+                >
+                  <option value="Nila">Nila</option>
+                  <option value="Lele">Lele</option>
+                  <option value="Bandeng">Bandeng</option>
+                  <option value="Udang Vaname">Udang Vaname</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-semibold text-slate-600">Fase</span>
+                <select
+                  value={editStage}
+                  onChange={(e) => setEditStage(e.target.value as CycleStage)}
+                  className="w-full h-10 px-2 border border-slate-200 rounded-lg text-[13px] bg-white"
+                >
+                  <option value="Persiapan">Persiapan</option>
+                  <option value="Tebar Benih">Tebar Benih</option>
+                  <option value="Pertumbuhan">Pertumbuhan</option>
+                  <option value="Menjelang Panen">Menjelang Panen</option>
+                  <option value="Siap Panen">Siap Panen</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-semibold text-slate-600">Luas (m²)</span>
+                <input
+                  type="number"
+                  value={editArea}
+                  onChange={(e) => setEditArea(e.target.value)}
+                  className="w-full h-10 px-3 border border-slate-200 rounded-lg text-[13px]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-semibold text-slate-600">Populasi (ekor)</span>
+                <input
+                  type="number"
+                  value={editPop}
+                  onChange={(e) => setEditPop(e.target.value)}
+                  className="w-full h-10 px-3 border border-slate-200 rounded-lg text-[13px]"
+                />
+              </label>
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditOpen(false)}
+                className="flex-1 h-10 rounded-lg border border-slate-200 text-[12px] font-semibold text-slate-600"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="flex-1 h-10 rounded-lg bg-[#00629b] text-white text-[12px] font-semibold disabled:opacity-60"
+              >
+                {savingEdit ? 'Menyimpan...' : 'Simpan'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

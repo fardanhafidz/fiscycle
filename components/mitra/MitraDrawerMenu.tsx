@@ -65,9 +65,9 @@ export function MitraDrawerMenu() {
   const logout = useAuthStore((s) => s.logout);
   const farm = useMitraStore((s) => s.farm);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setOpen(false);
-    logout();
+    await logout();
     router.replace('/auth/login');
   };
 
@@ -127,13 +127,13 @@ export function MitraDrawerMenu() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-bold text-slate-900 leading-tight">
-                  {currentUser?.name || 'Budi Santoso'}
+                  {currentUser?.name || 'Mitra Tambak'}
                 </p>
                 <p className="text-[10px] text-slate-500">{farm.name}</p>
               </div>
               <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <ShieldCheck className="size-3" />
-                {farm.partnerToken || 'FSC-FARM-0028'}
+                {farm.partnerToken || 'MITRA'}
               </span>
             </div>
           </div>

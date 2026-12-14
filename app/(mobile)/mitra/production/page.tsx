@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useMitraStore } from '@/store/useMitraStore';
+import { MitraHeader } from '@/components/mitra/MitraHeader';
 import {
   BarChart3,
   CheckCircle2,
@@ -42,9 +43,10 @@ export default function MitraProductionPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#f3f9fc] pb-24 text-[#173251] font-sans antialiased">
+    <div className="min-h-screen bg-[#f3f9fc] pb-20 text-[#173251] font-sans antialiased">
+      <MitraHeader showGreeting={true} />
       {/* Top Breadcrumb */}
-      <div className="px-4 pt-4 pb-2">
+      <div className="px-3 pt-4 pb-1">
         <p className="text-[10px] font-normal text-[#8192a5]">
           Kolam &amp; Ikan › <span className="text-[#173251] font-medium">Ringkasan Produksi</span>
         </p>
@@ -64,7 +66,14 @@ export default function MitraProductionPage() {
       <div className="px-4 mt-2 flex items-center gap-2">
         <div className="bg-[#e2f3fc] border border-[#a9c9db] px-3 py-1.5 rounded-[5px] text-[10px] font-bold text-[#00629b] flex items-center gap-1.5">
           <Calendar className="size-3" />
-          <span>Hari Ini · 5 Nov 2026</span>
+          <span>
+            Hari Ini ·{' '}
+            {new Date().toLocaleDateString('id-ID', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })}
+          </span>
         </div>
       </div>
 
@@ -180,68 +189,37 @@ export default function MitraProductionPage() {
             </Link>
           </div>
 
-          {/* Issue 1: DO rendah Kolam 2 */}
-          <Link
-            href="/mitra/ponds/POND-02"
-            className="block bg-[#fdebea] border border-[#fecdd3] rounded-[8px] p-3 hover:shadow-xs transition"
-          >
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="size-4.5 text-[#f34860] shrink-0 mt-0.5" />
-              <div className="flex-1 text-[11px]">
-                <p className="font-bold text-[#f34860] text-[12px]">
-                  DO rendah di Kolam 2
-                </p>
-                <p className="text-[#173251] mt-0.5 leading-relaxed">
-                  Oksigen terlarut 3,2 mg/L, di bawah batas aman (minimal 5,0 mg/L).
-                </p>
-                <p className="font-bold text-[#00629b] text-[10px] mt-1">
-                  2 menit lalu · Tangani Segera →
-                </p>
-              </div>
-            </div>
-          </Link>
-
-          {/* Issue 2: Suhu tinggi Kolam 5 */}
-          <Link
-            href="/mitra/ponds/POND-05"
-            className="block bg-[#fdebea] border border-[#fecdd3] rounded-[8px] p-3 hover:shadow-xs transition"
-          >
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="size-4.5 text-[#f34860] shrink-0 mt-0.5" />
-              <div className="flex-1 text-[11px]">
-                <p className="font-bold text-[#f34860] text-[12px]">
-                  Suhu tinggi di Kolam 5
-                </p>
-                <p className="text-[#173251] mt-0.5 leading-relaxed">
-                  Suhu air mencapai 30,2°C, mendekati batas toleransi atas ikan nila.
-                </p>
-                <p className="font-bold text-[#00629b] text-[10px] mt-1">
-                  18 menit lalu · Periksa Aerasi →
-                </p>
-              </div>
-            </div>
-          </Link>
-
-          {/* Issue 3: Pakan pagi */}
-          <Link
-            href="/mitra/feed"
-            className="block bg-[#fff3df] border border-[#fde68a] rounded-[8px] p-3 hover:shadow-xs transition"
-          >
-            <div className="flex items-start gap-2.5">
-              <Lightbulb className="size-4.5 text-[#f69b23] shrink-0 mt-0.5" />
-              <div className="flex-1 text-[11px]">
-                <p className="font-bold text-[#f69b23] text-[12px]">
-                  Pakan belum diberikan
-                </p>
-                <p className="text-[#173251] mt-0.5 leading-relaxed">
-                  Kolam 3 · Jadwal pagi 15 kg pelet BSF belum selesai divalidasi.
-                </p>
-                <p className="font-bold text-[#00629b] text-[10px] mt-1">
-                  1 jam lalu · Buka Jadwal Pakan →
-                </p>
-              </div>
-            </div>
-          </Link>
+          {[...criticalPonds, ...warningPonds].length === 0 ? (
+            <p className="text-[11px] text-[#14b97c] font-semibold">
+              Seluruh kolam saat ini dalam kondisi stabil.
+            </p>
+          ) : (
+            [...criticalPonds, ...warningPonds].map((pond) => (
+              <Link
+                key={pond.id}
+                href={`/mitra/ponds/${pond.id}`}
+                className="block bg-[#fdebea] border border-[#fecdd3] rounded-[8px] p-3 hover:shadow-xs transition"
+              >
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle className="size-4.5 text-[#f34860] shrink-0 mt-0.5" />
+                  <div className="flex-1 text-[11px]">
+                    <p className="font-bold text-[#f34860] text-[12px]">
+                      {pond.name} • {pond.status}
+                    </p>
+                    <p className="text-[#173251] mt-0.5 leading-relaxed">
+                      {pond.activeInsight?.summary ||
+                        (pond.sensor?.issues?.length
+                          ? pond.sensor.issues.join(' · ')
+                          : 'Parameter air memerlukan pemeriksaan segera.')}
+                    </p>
+                    <p className="font-bold text-[#00629b] text-[10px] mt-1">
+                      Lihat Analisis Kolam →
+                    </p>
+                  </div>
+                </div>
+              </Link>
+            ))
+          )}
 
           <p className="text-[10px] text-[#8192a5] pt-1">
             Prioritaskan kondisi air sebelum melanjutkan pemberian pakan.
@@ -325,7 +303,7 @@ export default function MitraProductionPage() {
                       {pond.name}
                     </p>
                     <p className="text-[10px] text-[#8192a5] mt-0.5">
-                      Target {pond.harvest.windowStart} (± 11 hari lagi)
+                      Target {pond.harvest.windowStart} • {pond.harvest.windowEnd}
                     </p>
                   </div>
                   <div className="text-right">
@@ -443,7 +421,7 @@ export default function MitraProductionPage() {
             <div className="text-[11px]">
               <p className="font-bold text-[#f69b23]">Lanjutkan jadwal pakan sore</p>
               <p className="text-[#173251] mt-0.5">
-                Sesuaikan pakan Kolam 2 dengan kondisi DO terkini.
+                Sesuaikan pakan kolam berstatus Kritis atau Perhatian dengan kondisi air terkini.
               </p>
             </div>
           </div>
@@ -459,7 +437,7 @@ export default function MitraProductionPage() {
               Produksi terpantau, keputusan lebih tepat
             </p>
             <p className="text-[#173251] mt-0.5">
-              Data sensor terakhir diterima 2 menit lalu · {ponds.length} kolam di {farm.name}.
+              Data disinkronkan secara berkala dari sensor · {ponds.length} kolam di {farm.name}.
             </p>
           </div>
         </div>

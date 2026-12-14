@@ -216,25 +216,14 @@ export default function PengajuanBerhasil() {
           </Link>
 
           {/* Secondary Button */}
-          <a
-            href="https://wa.me/6281234567890?text=Halo%20Tim%20Fiscycle,%20saya%20sudah%20mengajukan%20kemitraan%20tambak."
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href="/auth/login"
             className="bg-white border-[1.5px] border-[#73cdb5] flex gap-[10px] h-[47px] items-center justify-center rounded-[7px] w-full text-[#008c8b] font-bold text-[15px] hover:bg-[#edfcf8] active:scale-[0.99] transition-all shadow-xs"
             data-node-id="13:1563"
             data-name="Button"
           >
-            <div className="relative size-[21px]" data-node-id="13:1728">
-              <Image
-                src="/images/icon-phone-green.svg"
-                alt=""
-                fill
-                unoptimized
-                className="object-contain"
-              />
-            </div>
-            <span data-node-id="13:1565">Hubungi Fiscycle via WhatsApp</span>
-          </a>
+            <span data-node-id="13:1565">Kembali ke Halaman Masuk</span>
+          </Link>
         </div>
       </div>
     </div>

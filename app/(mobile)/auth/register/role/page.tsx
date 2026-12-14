@@ -15,31 +15,25 @@ export default function PilihJenisPengguna() {
     useAuthStore();
   const [loadingRole, setLoadingRole] = useState<string | null>(null);
 
-  const handleSelectRole = (role: Role | 'mitra_flow') => {
-    // If no draft exists (direct navigation / testing), provide a sensible fallback draft
-    if (!registerDraft) {
-      setRegisterDraft({
-        name: 'Pengguna Fiscycle',
-        organizationName: 'Fiscycle Partner',
-        email: 'user@fiscycle.id',
-        phone: '081234567890',
-        password: 'password123',
-        acceptedTerms: true,
-      });
-    }
-
+  const handleSelectRole = async (role: Role | 'mitra_flow') => {
     if (role === 'mitra_flow') {
       router.push('/auth/mitra');
       return;
     }
 
+    if (!registerDraft) {
+      toast.error('Lengkapi data akun terlebih dahulu');
+      router.push('/auth/register');
+      return;
+    }
+
     setLoadingRole(role);
     try {
-      const { user, redirectTo } = completeRegistrationWithRole(role);
+      const { user, redirectTo } = await completeRegistrationWithRole(role);
       toast.success(`Selamat datang, ${user.name}! Akun berhasil dibuat.`);
       router.push(redirectTo);
-    } catch {
-      toast.error('Gagal menyelesaikan pendaftaran');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal menyelesaikan pendaftaran');
       setLoadingRole(null);
     }
   };
@@ -99,16 +93,16 @@ export default function PilihJenisPengguna() {
             data-name="Introduction"
           >
             <h1
-              className="font-bold text-[23px] text-[#163252] leading-[1.18] font-sans"
-              data-node-id="9:2679"
+              className="font-bold text-[23px] text-[#0f172a] leading-[1.18] font-sans"
+              data-node-id="437:1278"
             >
               Kamu menggunakan
               <br />
               Fiscycle sebagai apa?
             </h1>
             <p
-              className="font-normal text-[13px] text-[#748397] leading-[1.4] font-sans"
-              data-node-id="9:2680"
+              className="font-normal text-[13px] text-[#64748b] leading-[1.4] font-sans"
+              data-node-id="437:1279"
             >
               Pilih yang paling sesuai dengan kebutuhanmu. Kamu bisa menambahkan
               akses lain nanti jika diperlukan.
@@ -118,7 +112,7 @@ export default function PilihJenisPengguna() {
           {/* Available Roles */}
           <div
             className="flex flex-col gap-[13px] items-start w-full"
-            data-node-id="9:2681"
+            data-node-id="437:1280"
             data-name="Available roles"
           >
             {/* Card 1: Usaha / Industri */}
@@ -126,13 +120,13 @@ export default function PilihJenisPengguna() {
               type="button"
               onClick={() => handleSelectRole('b2b')}
               disabled={loadingRole !== null}
-              className="w-full bg-white border border-[#e1e7ec] flex gap-[12px] items-start min-h-[137px] pb-[13px] pt-[25px] px-[13px] rounded-[12px] hover:border-[#139EC4]/60 active:scale-[0.99] transition-all cursor-pointer text-left shadow-xs group"
-              data-node-id="9:2682"
+              className="w-full bg-[#f4f7fa] border border-transparent flex gap-[12px] items-start min-h-[137px] pb-[13px] pt-[25px] px-[13px] rounded-[16px] hover:border-[#00629b]/40 active:scale-[0.99] transition-all cursor-pointer text-left group"
+              data-node-id="437:1281"
               data-name="Role option"
             >
               <div
-                className="bg-[#e6f5fe] flex items-center justify-center rounded-[32px] shrink-0 size-[55px] group-hover:scale-105 transition-transform"
-                data-node-id="9:2683"
+                className="bg-white flex items-center justify-center rounded-[14px] shrink-0 size-[55px] group-hover:scale-105 transition-transform"
+                data-node-id="437:1282"
                 data-name="Role icon"
               >
                 <div className="relative size-[34px]" data-node-id="9:2888">
@@ -194,13 +188,13 @@ export default function PilihJenisPengguna() {
               type="button"
               onClick={() => handleSelectRole('b2c')}
               disabled={loadingRole !== null}
-              className="w-full bg-white border border-[#e1e7ec] flex gap-[12px] items-start min-h-[137px] pb-[13px] pt-[24px] px-[13px] rounded-[12px] hover:border-[#139EC4]/60 active:scale-[0.99] transition-all cursor-pointer text-left shadow-xs group"
-              data-node-id="9:2691"
+              className="w-full bg-[#f4f7fa] border border-transparent flex gap-[12px] items-start min-h-[137px] pb-[13px] pt-[24px] px-[13px] rounded-[16px] hover:border-[#00629b]/40 active:scale-[0.99] transition-all cursor-pointer text-left group"
+              data-node-id="437:1292"
               data-name="Role option"
             >
               <div
-                className="bg-[#fff0f0] flex items-center justify-center rounded-[32px] shrink-0 size-[55px] group-hover:scale-105 transition-transform"
-                data-node-id="9:2692"
+                className="bg-white flex items-center justify-center rounded-[14px] shrink-0 size-[55px] group-hover:scale-105 transition-transform"
+                data-node-id="437:1293"
                 data-name="Role icon"
               >
                 <div className="relative size-[34px]" data-node-id="9:2894">
@@ -256,18 +250,18 @@ export default function PilihJenisPengguna() {
               </div>
             </button>
 
-            {/* Card 3: Mitra Tambak (Highlighted in Figma) */}
+            {/* Card 3: Mitra Tambak (Highlighted in Figma Main) */}
             <button
               type="button"
               onClick={() => handleSelectRole('mitra_flow')}
               disabled={loadingRole !== null}
-              className="w-full bg-[#edfcf8] border border-[#a5e5d8] flex gap-[12px] items-start min-h-[137px] pb-[33px] pt-[27px] px-[13px] rounded-[12px] hover:border-[#80cfc1] active:scale-[0.99] transition-all cursor-pointer text-left shadow-xs group"
-              data-node-id="9:2700"
+              className="w-full bg-[#eff6ff] border-[1.5px] border-[#14b8a6] flex gap-[12px] items-start min-h-[137px] pb-[33px] pt-[27px] px-[13px] rounded-[12px] hover:border-[#0d9488] active:scale-[0.99] transition-all cursor-pointer text-left group"
+              data-node-id="437:1303"
               data-name="Role option"
             >
               <div
-                className="bg-white flex items-center justify-center rounded-[32px] shrink-0 size-[55px] shadow-2xs group-hover:scale-105 transition-transform"
-                data-node-id="9:2701"
+                className="bg-[#ecfdf5] flex items-center justify-center rounded-[14px] shrink-0 size-[55px] group-hover:scale-105 transition-transform"
+                data-node-id="437:1304"
                 data-name="Role icon"
               >
                 <div className="relative size-[34px]" data-node-id="9:2900">
@@ -329,13 +323,13 @@ export default function PilihJenisPengguna() {
               type="button"
               onClick={() => handleSelectRole('admin')}
               disabled={loadingRole !== null}
-              className="w-full bg-white border border-[#e1e7ec] flex gap-[12px] items-start min-h-[92px] pb-[16px] pt-[20px] px-[13px] rounded-[12px] hover:border-[#139EC4]/60 active:scale-[0.99] transition-all cursor-pointer text-left shadow-xs group"
-              data-node-id="9:2709"
+              className="w-full bg-[#f4f7fa] border border-transparent flex gap-[12px] items-start min-h-[92px] pb-[16px] pt-[20px] px-[13px] rounded-[16px] hover:border-[#00629b]/40 active:scale-[0.99] transition-all cursor-pointer text-left group"
+              data-node-id="437:1314"
               data-name="Role option"
             >
               <div
-                className="bg-[#e9f2ff] flex items-center justify-center rounded-[32px] shrink-0 size-[55px] group-hover:scale-105 transition-transform"
-                data-node-id="9:2710"
+                className="bg-white flex items-center justify-center rounded-[14px] shrink-0 size-[55px] group-hover:scale-105 transition-transform"
+                data-node-id="437:1315"
                 data-name="Role icon"
               >
                 <div className="relative size-[34px]" data-node-id="9:2906">

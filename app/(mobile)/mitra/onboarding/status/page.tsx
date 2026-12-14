@@ -38,8 +38,8 @@ export default function StatusInstalasiPage() {
 
   return (
     <div
-      className="w-full min-h-screen bg-gradient-to-b from-white via-white via-[68%] to-[#edf7fb] flex flex-col justify-between pb-8 select-none"
-      data-node-id="32:5080"
+      className="w-full min-h-screen bg-white flex flex-col justify-between pb-8 select-none"
+      data-node-id="437:1954"
       data-name="Status Instalasi"
     >
       <div>
@@ -139,14 +139,13 @@ export default function StatusInstalasiPage() {
               </div>
             </div>
 
-            <a
-              href="https://wa.me/6281234567890"
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/mitra/onboarding/activate"
               className="bg-[#edfcf8] text-[#008d91] border border-[#a5e5d8] rounded-full p-2.5 hover:bg-[#a5e5d8]/40 transition-colors"
+              aria-label="Lanjut Aktivasi"
             >
               <Phone className="size-[16px]" />
-            </a>
+            </Link>
           </div>
 
           {/* Timeline Section */}
@@ -208,7 +207,7 @@ export default function StatusInstalasiPage() {
           <button
             type="button"
             onClick={() => router.push('/mitra/onboarding/activate')}
-            className="bg-[#008d91] flex gap-[10px] h-[46px] items-center justify-center rounded-[7px] w-full text-white font-semibold text-[14px] hover:bg-[#007b7f] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-4"
+            className="bg-[#00629b] flex gap-[10px] h-[46px] items-center justify-center rounded-[12px] w-full text-white font-semibold text-[14px] hover:bg-[#004f7d] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-4"
           >
             <span>Lanjut ke Aktivasi Akun</span>
             <ArrowRight className="size-[17px]" />

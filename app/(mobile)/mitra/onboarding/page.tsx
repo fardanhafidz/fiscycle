@@ -19,8 +19,8 @@ export default function SelamatDatangMitraDisetujui() {
 
   return (
     <div
-      className="w-full min-h-screen bg-gradient-to-b from-white via-white via-[68%] to-[#edf7fb] flex flex-col justify-between pb-8 select-none"
-      data-node-id="32:4801"
+      className="w-full min-h-screen bg-white flex flex-col justify-between pb-8 select-none"
+      data-node-id="437:1644"
       data-name="Selamat Datang, Mitra Disetujui"
     >
       <div>
@@ -85,8 +85,8 @@ export default function SelamatDatangMitraDisetujui() {
               />
             </div>
             <div
-              className="absolute -bottom-1 -right-1 bg-[#07b18c] flex items-center justify-center rounded-full size-[46px] shadow-sm"
-              data-node-id="79:55"
+              className="absolute -bottom-1 -right-1 bg-[#0d9488] flex items-center justify-center rounded-full size-[46px] shadow-sm"
+              data-node-id="437:1656"
               data-name="Completed"
             >
               <div className="relative size-[26px]" data-node-id="79:56">
@@ -108,21 +108,21 @@ export default function SelamatDatangMitraDisetujui() {
             data-name="Welcome message"
           >
             <h1
-              className="font-bold text-[#173653] text-[24px] leading-tight"
-              data-node-id="32:4815"
+              className="font-bold text-[#0f172a] text-[24px] leading-tight"
+              data-node-id="437:1661"
             >
               Selamat Datang!
             </h1>
             <div
-              className="font-bold text-[#008d91] text-[20px] leading-snug"
-              data-node-id="32:4816"
+              className="font-bold text-[#0d9488] text-[20px] leading-snug"
+              data-node-id="437:1662"
             >
               <p className="mb-0">Kemitraan Anda</p>
               <p>telah disetujui.</p>
             </div>
             <p
-              className="font-normal text-[#6f8191] text-[13.5px] leading-[1.35] mt-1 max-w-[300px]"
-              data-node-id="32:4817"
+              className="font-normal text-[#64748b] text-[13.5px] leading-[1.35] mt-1 max-w-[300px]"
+              data-node-id="437:1663"
             >
               Saatnya melanjutkan proses onboarding agar akun Anda segera siap
               digunakan.
@@ -143,7 +143,7 @@ export default function SelamatDatangMitraDisetujui() {
                 data-name="Onboarding step"
               >
                 <div
-                  className="bg-[#00a68f] flex items-center justify-center rounded-full shrink-0 size-[25px]"
+                  className="bg-[#0d9488] flex items-center justify-center rounded-full shrink-0 size-[25px]"
                   data-node-id={`32:48${20 + idx * 4}`}
                 >
                   <span className="font-bold text-white text-[12.5px] leading-none">
@@ -151,7 +151,7 @@ export default function SelamatDatangMitraDisetujui() {
                   </span>
                 </div>
                 <p
-                  className="font-normal text-[#173653] text-[13px] leading-tight flex-1"
+                  className="font-normal text-[#0f172a] text-[13px] leading-tight flex-1"
                   data-node-id={`32:48${22 + idx * 4}`}
                 >
                   {step}

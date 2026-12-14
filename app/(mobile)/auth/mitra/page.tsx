@@ -60,8 +60,8 @@ export default function PengajuanMitraTambak() {
             data-name="Introduction"
           >
             <h1
-              className="font-bold text-[23px] text-[#163252] leading-[1.18] font-sans"
-              data-node-id="9:2733"
+              className="font-bold text-[23px] text-[#0f172a] leading-[1.18] font-sans"
+              data-node-id="437:1338"
             >
               Apakah kamu sudah
               <br />
@@ -70,8 +70,8 @@ export default function PengajuanMitraTambak() {
               Mitra Fiscycle?
             </h1>
             <p
-              className="font-normal text-[13px] text-[#748397] leading-[1.4] font-sans"
-              data-node-id="9:2734"
+              className="font-normal text-[13px] text-[#64748b] leading-[1.4] font-sans"
+              data-node-id="437:1339"
             >
               Cek status kemitraanmu terlebih dahulu untuk melanjutkan.
             </p>
@@ -80,24 +80,24 @@ export default function PengajuanMitraTambak() {
           {/* Status Options */}
           <div
             className="flex flex-col gap-[16px] items-start w-full"
-            data-node-id="9:2735"
+            data-node-id="437:1340"
             data-name="Status options"
           >
             {/* Option 1: Sudah terdaftar */}
             <Link
               href="/auth/mitra/token"
-              className="w-full bg-[#f1fcf9] border-[1.5px] border-[#80cfc1] flex flex-col gap-[12px] items-start p-[17px] rounded-[12px] hover:border-[#00566b] active:scale-[0.99] transition-all shadow-xs group"
-              data-node-id="9:2736"
+              className="w-full bg-[#eff6ff] border-[1.5px] border-[#80cfc1] flex flex-col gap-[12px] items-start p-[17px] rounded-[12px] hover:border-[#00629b] active:scale-[0.99] transition-all group"
+              data-node-id="437:1341"
               data-name="Partnership option"
             >
               <div
                 className="flex gap-[12px] items-center w-full"
-                data-node-id="9:2737"
+                data-node-id="437:1342"
                 data-name="Option header"
               >
                 <div
-                  className="bg-[#d7f5ec] flex items-center justify-center rounded-[22px] shrink-0 size-[37px] group-hover:scale-105 transition-transform"
-                  data-node-id="9:2738"
+                  className="bg-[#ecfdf5] flex items-center justify-center rounded-[14px] shrink-0 size-[37px] group-hover:scale-105 transition-transform"
+                  data-node-id="437:1343"
                   data-name="Status icon"
                 >
                   <div className="relative size-[27px]" data-node-id="9:2924">
@@ -146,8 +146,8 @@ export default function PengajuanMitraTambak() {
             {/* Option 2: Belum terdaftar */}
             <Link
               href="/auth/mitra/apply"
-              className="w-full bg-white border border-[#e1e7ec] flex flex-col gap-[12px] items-start p-[17px] rounded-[12px] hover:border-[#139EC4]/60 active:scale-[0.99] transition-all shadow-xs group"
-              data-node-id="9:2743"
+              className="w-full bg-[#f4f7fa] border border-transparent flex flex-col gap-[12px] items-start p-[17px] rounded-[16px] hover:border-[#00629b]/40 active:scale-[0.99] transition-all group"
+              data-node-id="437:1350"
               data-name="Partnership option"
             >
               <div
@@ -206,8 +206,8 @@ export default function PengajuanMitraTambak() {
 
           {/* Helpful Information Box */}
           <div
-            className="bg-[#e4f4fe] flex gap-[13px] items-start p-[16px] rounded-[12px] w-full"
-            data-node-id="9:2750"
+            className="bg-[#f4f7fa] flex gap-[13px] items-start p-[16px] rounded-[12px] w-full"
+            data-node-id="437:1359"
             data-name="Helpful information"
           >
             <div

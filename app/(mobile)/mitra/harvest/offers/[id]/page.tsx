@@ -50,17 +50,24 @@ function MitraOfferDetailContent() {
     );
   }
 
-  const handleDecision = (accept: boolean) => {
-    respondToAllocation(offer.id, accept);
-    if (accept) {
-      setNotification({
-        type: 'success',
-        message: `Kontrak panen ${offer.id} berhasil disetujui! Pesanan B2B #${offer.orderId} dialihkan ke status Menunggu Panen.`,
-      });
-    } else {
+  const handleDecision = async (accept: boolean) => {
+    try {
+      await respondToAllocation(offer.id, accept);
+      if (accept) {
+        setNotification({
+          type: 'success',
+          message: `Kontrak panen ${offer.id} berhasil disetujui! Pesanan B2B #${offer.orderId} dialihkan ke status Menunggu Panen.`,
+        });
+      } else {
+        setNotification({
+          type: 'danger',
+          message: `Penawaran panen ${offer.id} telah ditolak. Buyer akan dialokasikan ulang oleh sistem.`,
+        });
+      }
+    } catch (err) {
       setNotification({
         type: 'danger',
-        message: `Penawaran panen ${offer.id} telah ditolak. Buyer akan dialokasikan ulang oleh sistem.`,
+        message: err instanceof Error ? err.message : 'Gagal memperbarui status penawaran.',
       });
     }
   };

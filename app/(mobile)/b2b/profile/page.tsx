@@ -1,186 +1,173 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { useRouter } from 'next/navigation';
+import { QRCodeSVG } from 'qrcode.react';
+import {
+  Building2,
+  ChevronLeft,
+  Coins,
+  LogOut,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useWastePointStore } from '@/store/useWastePointStore';
-import { formatNumberId, formatRupiah, formatDateId } from '@/lib/format';
-import {
-  Award,
-  QrCode,
-  ShieldCheck,
-  History,
-  LogOut,
-  RotateCcw,
-  CheckCircle2,
-  Trash2,
-} from 'lucide-react';
+import { formatDateId, formatPoints, formatRupiah, pointsToRupiah } from '@/lib/format';
 
-export default function B2BProfilePage() {
+export default function B2BProfileWalletPage() {
   const router = useRouter();
-  const { currentUser, logout } = useAuthStore();
-  const { wallets, resetWastePointStore } = useWastePointStore();
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const currentUser = useAuthStore((s) => s.currentUser);
+  const logout = useAuthStore((s) => s.logout);
+  const getWalletByUserId = useWastePointStore((s) => s.getWalletByUserId);
 
-  const wallet = wallets['WAL-0007'];
-  const balancePoints = wallet?.balancePoints ?? 2580;
-  const totalKg = wallet?.totalWasteContributedKg ?? 258;
+  const userId = currentUser?.id ?? '';
+  const wallet = userId ? getWalletByUserId(userId) : undefined;
+
+  const balancePoints = wallet?.balancePoints ?? 0;
+  const totalKg = wallet?.totalWasteContributedKg ?? 0;
   const transactions = wallet?.transactions ?? [];
-
-  const userName = currentUser?.name || 'Hendro Wijaya';
-  const orgName = currentUser?.organizationName || 'ABC Restaurant (Surya Group)';
-  const userEmail = currentUser?.email || 'procurement@abcrestaurant.id';
-  const userPhone = currentUser?.phone || '0813-5555-0007';
-
-  const handleReset = () => {
-    resetWastePointStore();
-    setToastMessage('Data transaksi & poin sirkular berhasil di-reset.');
-    setTimeout(() => setToastMessage(null), 3500);
-  };
-
-  const handleLogout = () => {
-    logout();
-    router.push('/auth/login');
-  };
+  const userName = currentUser?.name || 'Mitra B2B';
+  const orgName = currentUser?.organizationName || 'Mitra B2B Horeka';
+  const userEmail = currentUser?.email || '-';
+  const userPhone = currentUser?.phone || '-';
 
   return (
-    <div className="min-h-screen bg-[#f3f9fc] pb-24 text-[#173251] font-sans antialiased">
-      {/* Top Banner */}
-      <div className="bg-gradient-to-b from-[#1A365D] to-[#00566b] text-white px-4 pt-6 pb-6">
-        <div className="flex items-center gap-3">
-          <div className="size-14 rounded-full bg-white/20 border-2 border-white/40 flex items-center justify-center font-bold text-[20px] text-white">
-            {userName
-              .split(' ')
-              .map((n) => n[0])
-              .join('')
-              .slice(0, 2)
-              .toUpperCase()}
+    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] pb-24">
+      {/* Header */}
+      <header className="sticky top-0 z-20 bg-white border-b border-[#e8eef3] px-4 py-3 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="size-9 rounded-full bg-[#f8fafc] border border-[#e8eef3] flex items-center justify-center text-[#0f172a]"
+          aria-label="Kembali"
+        >
+          <ChevronLeft className="size-4" />
+        </button>
+        <div className="text-center">
+          <h1 className="text-[15px] font-bold text-[#0f172a]">
+            Dompet &amp; Profil Mitra B2B
+          </h1>
+          <p className="text-[11px] text-[#64748b]">{orgName}</p>
+        </div>
+        <div className="size-9" />
+      </header>
+
+      <div className="px-4 pt-4 space-y-4">
+        {/* Company Card */}
+        <div className="bg-white border border-[#e8eef3] rounded-2xl p-4 flex items-center gap-3.5">
+          <div className="size-12 rounded-xl bg-[#eff6ff] text-[#00629b] flex items-center justify-center shrink-0">
+            <Building2 className="size-6" />
           </div>
-          <div>
+          <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5">
-              <h1 className="text-[17px] font-bold">{userName}</h1>
-              <span className="bg-[#14b97c] text-white text-[9px] font-bold px-1.5 py-0.2 rounded-full flex items-center gap-0.5">
-                <ShieldCheck className="size-2.5" />
-                Horeka
+              <p className="text-[15px] font-bold text-[#0f172a] truncate">
+                {orgName}
+              </p>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[10px] font-bold text-[#0d9488] shrink-0">
+                <ShieldCheck className="size-3" />
+                Terverifikasi
               </span>
             </div>
-            <p className="text-[12px] text-white/80">{orgName}</p>
-            <p className="text-[10px] text-white/60 mt-1">
-              {userPhone} · {userEmail}
+            <p className="text-[12px] font-medium text-[#475569]">
+              PIC: {userName} · {userPhone}
             </p>
+            <p className="text-[11px] text-[#64748b] truncate">{userEmail}</p>
           </div>
         </div>
-      </div>
 
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="px-4 mt-3">
-          <div className="bg-[#e5f8ef] border border-[#a1e5cb] text-[#0e8a5b] p-3 rounded-[8px] text-[11.5px] font-semibold flex items-center gap-2 shadow-xs transition-all">
-            <CheckCircle2 className="size-4 shrink-0" />
-            <span>{toastMessage}</span>
-          </div>
-        </div>
-      )}
-
-      {/* QR Code Partner Identifier */}
-      <div className="px-4 -mt-3">
-        <div className="bg-white border border-[#e7eff4] rounded-[12px] p-4 shadow-sm text-center space-y-3">
-          <span className="text-[10px] font-bold text-[#8192a5] uppercase tracking-wider block">
-            ID QR Penjemputan Limbah Horeka
-          </span>
-
-          <div className="size-36 mx-auto bg-[#f8fbfd] border-2 border-dashed border-[#b8d4e5] rounded-[10px] flex flex-col items-center justify-center p-3">
-            <QrCode className="size-20 text-[#00629b]" />
-            <p className="font-mono text-[10px] font-bold text-[#173251] mt-1">
-              {wallet?.qrCodePayload || 'FISCYCLE:WAL-0007'}
-            </p>
-          </div>
-
-          <p className="text-[11px] text-[#5b738e] leading-snug">
-            Tunjukkan QR ini kepada kurir logistik Fiscycle saat serah terima limbah organik untuk verifikasi otomatis.
-          </p>
-        </div>
-      </div>
-
-      {/* Poin & Ringkasan Kontribusi */}
-      <div className="px-4 mt-4 grid grid-cols-2 gap-2.5">
-        <div className="bg-white border border-[#e7eff4] rounded-[10px] p-3 shadow-xs">
-          <div className="size-7 rounded-[6px] bg-[#e2f3fc] flex items-center justify-center text-[#00629b] mb-1.5">
-            <Award className="size-4 text-[#f69b23]" />
-          </div>
-          <p className="text-[18px] font-bold text-[#173251] leading-none">
-            {formatNumberId(balancePoints)}
-          </p>
-          <p className="text-[11px] font-semibold text-[#5a718c] mt-1">Saldo Poin Sirkular</p>
-          <p className="text-[9.5px] text-[#14b97c]">Setara {formatRupiah(balancePoints * 100)}</p>
-        </div>
-
-        <div className="bg-white border border-[#e7eff4] rounded-[10px] p-3 shadow-xs">
-          <div className="size-7 rounded-[6px] bg-[#e5f8ef] flex items-center justify-center text-[#14b97c] mb-1.5">
-            <Trash2 className="size-4" />
-          </div>
-          <p className="text-[18px] font-bold text-[#173251] leading-none">
-            {formatNumberId(totalKg)} kg
-          </p>
-          <p className="text-[11px] font-semibold text-[#5a718c] mt-1">Limbah Terkelola</p>
-          <p className="text-[9.5px] text-[#5a718c]">0 kg terbuang ke TPA</p>
-        </div>
-      </div>
-
-      {/* Riwayat Mutasi Poin Sirkular */}
-      <div className="px-4 mt-4 space-y-2.5">
-        <h2 className="text-[13.5px] font-bold text-[#173251] flex items-center gap-1.5">
-          <History className="size-4 text-[#00629b]" />
-          Riwayat Mutasi Poin
-        </h2>
-
-        <div className="space-y-2">
-          {transactions.map((tx) => (
-            <div
-              key={tx.id}
-              className="bg-white border border-[#e7eff4] rounded-[8px] p-3 shadow-xs flex items-center justify-between text-[11px]"
-            >
-              <div>
-                <p className="font-bold text-[#173251]">{tx.description}</p>
-                <p className="text-[9.5px] text-[#8192a5] mt-0.5">
-                  Ref: {tx.referenceId} · {formatDateId(tx.createdAt.split('T')[0])}
-                </p>
-              </div>
-
-              <div className="text-right">
-                <span
-                  className={`font-bold text-[12px] ${
-                    tx.pointsDelta > 0 ? 'text-[#14b97c]' : 'text-rose-600'
-                  }`}
-                >
-                  {tx.pointsDelta > 0 ? `+${tx.pointsDelta}` : tx.pointsDelta} Poin
-                </span>
-                <p className="text-[9.5px] text-[#8192a5]">
-                  {formatRupiah(tx.rupiahEquivalent)}
-                </p>
-              </div>
+        {/* Wallet Hero & QR Card */}
+        <div className="bg-[#00629b] text-white rounded-2xl p-4 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[11.5px] text-sky-100 font-medium flex items-center gap-1.5">
+                <Coins className="size-3.5" />
+                Saldo Circular Points ({wallet?.id ?? 'WAL-0007'})
+              </p>
+              <p className="text-[28px] font-extrabold leading-tight mt-0.5">
+                {formatPoints(balancePoints)}
+              </p>
+              <p className="text-[12px] text-sky-100">
+                Setara potongan {formatRupiah(pointsToRupiah(balancePoints))}
+              </p>
             </div>
-          ))}
+
+            {wallet && (
+              <div className="bg-white p-2 rounded-xl shrink-0">
+                <QRCodeSVG value={wallet.qrCodePayload} size={64} />
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 border-t border-white/15 pt-3 text-[11.5px]">
+            <div>
+              <p className="text-sky-100">Total Limbah Dapur</p>
+              <p className="font-bold text-[14px]">{totalKg} kg</p>
+            </div>
+            <div>
+              <p className="text-sky-100">Total Poin Ditukar</p>
+              <p className="font-bold text-[14px]">
+                {formatPoints(wallet?.lifetimeRedeemedPoints ?? 0)}
+              </p>
+            </div>
+          </div>
         </div>
-      </div>
 
-      {/* Reset & Logout Actions */}
-      <div className="px-4 mt-5 space-y-2">
-        <button
-          onClick={handleReset}
-          className="w-full bg-white hover:bg-slate-50 border border-[#e1e7ec] text-[#5b738e] font-bold text-[12px] min-h-[42px] rounded-[7px] flex items-center justify-center gap-2 transition active:scale-[0.99] shadow-xs"
-        >
-          <RotateCcw className="size-3.5" />
-          Reset Demo Data Poin
-        </button>
+        {/* Ledger */}
+        <div className="bg-white border border-[#e8eef3] rounded-2xl p-4 space-y-3">
+          <h2 className="text-[15px] font-bold text-[#0f172a]">
+            Buku Besar Kredit Sirkular
+          </h2>
 
-        <button
-          onClick={handleLogout}
-          className="w-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-[12px] min-h-[42px] rounded-[7px] flex items-center justify-center gap-2 transition active:scale-[0.99]"
-        >
-          <LogOut className="size-3.5" />
-          Keluar dari Akun (Logout)
-        </button>
+          {transactions.length === 0 ? (
+            <p className="text-[12.5px] text-[#64748b]">
+              Belum ada mutasi transaksi poin.
+            </p>
+          ) : (
+            <div className="divide-y divide-[#f4f7fa]">
+              {transactions.map((tx) => {
+                const isEarn = tx.pointsDelta >= 0;
+                return (
+                  <div
+                    key={tx.id}
+                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-[#0f172a] truncate">
+                        {tx.description}
+                      </p>
+                      <p className="text-[11px] text-[#64748b]">
+                        <span className="font-mono">{tx.id}</span> ·{' '}
+                        {formatDateId(tx.createdAt.split('T')[0])}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[13px] font-bold shrink-0 ${
+                        isEarn ? 'text-[#0d9488]' : 'text-rose-600'
+                      }`}
+                    >
+                      {isEarn ? `+${tx.pointsDelta}` : tx.pointsDelta} Poin
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Logout */}
+        <div>
+          <button
+            type="button"
+            onClick={async () => {
+              await logout();
+              router.replace('/auth/login');
+            }}
+            className="w-full h-11 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 text-[12.5px] font-semibold flex items-center justify-center gap-1.5"
+          >
+            <LogOut className="size-4" />
+            <span>Keluar Akun</span>
+          </button>
+        </div>
       </div>
     </div>
   );

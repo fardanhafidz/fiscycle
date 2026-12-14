@@ -25,13 +25,13 @@ import {
 export default function MitraProfilePage() {
   const router = useRouter();
   const { currentUser, logout } = useAuthStore();
-  const { farm, ponds, resetMitraStore } = useMitraStore();
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const { farm, ponds } = useMitraStore();
 
-  const userName = currentUser?.name || 'Budi Santoso';
-  const userEmail = currentUser?.email || 'budi.santoso@gmail.com';
-  const userPhone = currentUser?.phone || '0812-3456-7890';
-  const farmToken = farm.partnerToken;
+  const userName = currentUser?.name || 'Mitra Tambak';
+  const userEmail = currentUser?.email || '-';
+  const userPhone = currentUser?.phone || '-';
+  const farmToken = farm.partnerToken || '-';
+  const totalBiomassKg = ponds.reduce((s, p) => s + (p.harvest.estimatedBiomassKg || 0), 0);
   const avatarInitials =
     currentUser?.avatarInitials ||
     userName
@@ -41,14 +41,8 @@ export default function MitraProfilePage() {
       .slice(0, 2)
       .toUpperCase();
 
-  const handleResetData = () => {
-    resetMitraStore();
-    setToastMessage('Data simulasi mitra tambak berhasil di-reset ke kondisi awal.');
-    setTimeout(() => setToastMessage(null), 4000);
-  };
-
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     router.push('/auth/login');
   };
 
@@ -85,16 +79,6 @@ export default function MitraProfilePage() {
           </div>
         </div>
       </div>
-
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="px-4 mt-3">
-          <div className="bg-[#e5f8ef] border border-[#a1e5cb] text-[#0e8a5b] p-3 rounded-[8px] text-[11.5px] font-semibold flex items-center gap-2 shadow-xs transition-all">
-            <CheckCircle2 className="size-4 shrink-0" />
-            <span>{toastMessage}</span>
-          </div>
-        </div>
-      )}
 
       {/* Farm Profile Card */}
       <div className="px-4 -mt-3">
@@ -159,20 +143,12 @@ export default function MitraProfilePage() {
             <div className="p-2.5 rounded-[7px] bg-[#f0f7fb] border border-[#d2e8f6] flex items-center justify-between">
               <div>
                 <p className="font-bold text-[#173251]">{farm.name} (Utama)</p>
-                <p className="text-[10px] text-[#71859c]">6 Kolam · 12.400 kg biomassa</p>
+                <p className="text-[10px] text-[#71859c]">
+                  {ponds.length} Kolam · {Math.round(totalBiomassKg).toLocaleString('id-ID')} kg biomassa
+                </p>
               </div>
               <span className="text-[10px] font-bold text-[#00629b] bg-white px-2 py-0.5 rounded-full border border-[#cee2ef]">
                 Sedang Aktif
-              </span>
-            </div>
-
-            <div className="p-2.5 rounded-[7px] bg-white border border-slate-200 flex items-center justify-between opacity-70">
-              <div>
-                <p className="font-bold text-[#173251]">Tambak Pesisir Indah</p>
-                <p className="text-[10px] text-[#8192a5]">Tuban, Jawa Timur · Tahap Pengajuan</p>
-              </div>
-              <span className="text-[10px] font-medium text-[#8192a5]">
-                Menunggu Survey
               </span>
             </div>
           </div>
@@ -228,16 +204,8 @@ export default function MitraProfilePage() {
         </div>
       </div>
 
-      {/* Demo Controls & Logout */}
+      {/* Logout */}
       <div className="px-4 mt-4 space-y-2.5">
-        <button
-          onClick={handleResetData}
-          className="w-full bg-white hover:bg-slate-50 border border-[#e1e7ec] text-[#5b738e] font-bold text-[12px] min-h-[42px] rounded-[7px] flex items-center justify-center gap-2 transition active:scale-[0.99] shadow-xs"
-        >
-          <RotateCcw className="size-3.5" />
-          Reset Demo Data Mitra
-        </button>
-
         <button
           onClick={handleLogout}
           className="w-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-[12px] min-h-[42px] rounded-[7px] flex items-center justify-center gap-2 transition active:scale-[0.99]"

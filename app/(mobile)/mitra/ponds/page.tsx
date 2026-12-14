@@ -2,294 +2,429 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
-  Search,
   Plus,
-  ArrowLeft,
+  Minus,
   ChevronRight,
-  MoreVertical,
-  SlidersHorizontal,
+  ChevronLeft,
+  Radio,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useMitraStore } from '@/store/useMitraStore';
-import { MitraHeader } from '@/components/mitra/MitraHeader';
-import type { PondStatus } from '@/lib/types';
+import { formatReading } from '@/lib/format';
 
-type FilterTab = 'Semua' | 'Baik' | 'Perhatian' | 'Kritis' | 'Offline';
+type StatusFilter = 'Semua' | 'Baik' | 'Perhatian' | 'Kritis' | 'Offline';
 
 export default function MitraPondsPage() {
-  const ponds = useMitraStore((s) => s.ponds);
-  const farm = useMitraStore((s) => s.farm);
-  const getPondSummaryCounts = useMitraStore((s) => s.getPondSummaryCounts);
-
-  const [activeTab, setActiveTab] = useState<FilterTab>('Semua');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortByPriority, setSortByPriority] = useState(true);
-
+  const { ponds, devices, getPondSummaryCounts, logFeedForPond } = useMitraStore();
   const summary = getPondSummaryCounts();
 
+  const [viewMode, setViewMode] = useState<'aktif' | 'riwayat'>('aktif');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('Semua');
+  const [selectedPondId, setSelectedPondId] = useState<string>(
+    ponds[0]?.id || ''
+  );
+  const [feedStepKg, setFeedStepKg] = useState<number>(12);
+  const [savingFeed, setSavingFeed] = useState(false);
+
+  const onlineCount = devices.filter((d) => d.status === 'Online').length;
+  const totalBiomassKg = ponds.reduce(
+    (acc, p) => acc + (p.harvest?.estimatedBiomassKg || 0),
+    0
+  );
+  const dailyFeedTotal = ponds.reduce(
+    (acc, p) => acc + (p.feed?.dailyTargetKg || 0),
+    0
+  );
+  const harvestReadyCount = ponds.filter(
+    (p) => p.harvest?.readinessStatus === 'Siap Panen'
+  ).length;
+
   const filteredPonds = useMemo(() => {
-    let result = ponds.filter((p) => {
-      // Status filter
-      if (activeTab === 'Baik' && p.status !== 'Baik') return false;
-      if (activeTab === 'Perhatian' && p.status !== 'Perhatian') return false;
-      if (activeTab === 'Kritis' && p.status !== 'Kritis') return false;
-      if (activeTab === 'Offline') return false; // In seed, no offline pond
-
-      // Search filter
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const nameMatch = p.name.toLowerCase().includes(query);
-        const speciesMatch = p.species.toLowerCase().includes(query);
-        if (!nameMatch && !speciesMatch) return false;
-      }
-
-      return true;
+    return ponds.filter((p) => {
+      if (statusFilter === 'Semua') return true;
+      if (statusFilter === 'Offline') return false;
+      return p.status === statusFilter;
     });
+  }, [ponds, statusFilter]);
 
-    if (sortByPriority) {
-      // Sort priority: Kritis first, then Perhatian, then Baik
-      const order: Record<PondStatus, number> = { Kritis: 0, Perhatian: 1, Baik: 2 };
-      result = [...result].sort((a, b) => order[a.status] - order[b.status]);
+  const featuredPond =
+    filteredPonds.find((p) => p.id === selectedPondId) ||
+    filteredPonds[0] ||
+    ponds[0];
+
+  const otherPonds = ponds.filter((p) => p.id !== featuredPond?.id);
+
+  const handleLogFeed = async () => {
+    if (!featuredPond || savingFeed) return;
+    setSavingFeed(true);
+    try {
+      await logFeedForPond(featuredPond.id, feedStepKg);
+      toast.success(`Pakan ${feedStepKg} kg dicatat untuk ${featuredPond.name}!`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal mencatat pakan.');
+    } finally {
+      setSavingFeed(false);
     }
-
-    return result;
-  }, [ponds, activeTab, searchQuery, sortByPriority]);
+  };
 
   return (
-    <div className="flex flex-col gap-3 pb-8">
-      {/* Top Header */}
-      <MitraHeader showGreeting={false} />
-
-      <div className="px-3 flex flex-col gap-3.5">
-        {/* Breadcrumb (Figma 69:72600) */}
-        <p className="text-[10px] text-[#8192a5] font-medium tracking-tight">
-          Tambak &amp; Kolam › {farm.name || 'Tambak Makmur'} › Kolam
-        </p>
-
-        {/* Page Heading (Figma 69:72601) */}
-        <div className="flex flex-col gap-0.5">
-          <h1 className="text-[21px] font-bold text-[#173251] leading-tight">
-            Kolam di {farm.name || 'Tambak Makmur'}
-          </h1>
-          <p className="text-[11px] text-[#8192a5]">
-            Lihat dan pantau kondisi setiap kolam Anda secara real-time.
-          </p>
-        </div>
-
-        {/* Action Buttons (Figma 69:72604) */}
-        <div className="flex flex-col gap-2">
-          <Link
-            href="/mitra/onboarding/ponds"
-            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-[#00629b] text-white text-xs font-bold hover:bg-[#00566b] transition-colors shadow-xs"
-          >
-            <Plus className="size-4" />
-            <span>Tambah Kolam</span>
-          </Link>
-          <Link
-            href="/mitra/dashboard"
-            className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-white border border-[#a9c9db] text-[#00629b] text-xs font-bold hover:bg-slate-50 transition-colors"
-          >
-            <ArrowLeft className="size-3.5" />
-            <span>Kembali ke Beranda</span>
-          </Link>
-        </div>
-
-        {/* Filter Tabs (Figma 69:72609) */}
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('Semua')}
-            className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold transition-all border ${
-              activeTab === 'Semua'
-                ? 'bg-[#e2f3fc] border-[#a9c9db] text-[#00629b]'
-                : 'bg-white border-slate-200 text-[#8192a5] hover:text-slate-700'
-            }`}
-          >
-            Semua ({summary.total})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('Baik')}
-            className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold transition-all border ${
-              activeTab === 'Baik'
-                ? 'bg-[#e5f8ef] border-[#80cfc1] text-[#14b97c]'
-                : 'bg-white border-slate-200 text-[#8192a5] hover:text-slate-700'
-            }`}
-          >
-            Baik ({summary.baik})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('Perhatian')}
-            className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold transition-all border ${
-              activeTab === 'Perhatian'
-                ? 'bg-[#fff3df] border-[#f6c27e] text-[#f69b23]'
-                : 'bg-white border-slate-200 text-[#8192a5] hover:text-slate-700'
-            }`}
-          >
-            Perlu Perhatian ({summary.perhatian})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('Kritis')}
-            className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold transition-all border ${
-              activeTab === 'Kritis'
-                ? 'bg-[#fdebea] border-rose-300 text-[#f34860]'
-                : 'bg-white border-slate-200 text-[#8192a5] hover:text-slate-700'
-            }`}
-          >
-            Kritis ({summary.kritis})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('Offline')}
-            className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold transition-all border ${
-              activeTab === 'Offline'
-                ? 'bg-slate-200 border-slate-300 text-slate-700'
-                : 'bg-white border-slate-200 text-[#8192a5] hover:text-slate-700'
-            }`}
-          >
-            Offline (0)
-          </button>
-        </div>
-
-        {/* Search Input (Figma 69:72620) */}
-        <div className="relative flex items-center">
-          <Search className="absolute left-3 size-4 text-slate-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari kolam atau komoditas..."
-            className="w-full pl-9 pr-3 py-2 bg-white border border-[#e7eff4] rounded-lg text-xs placeholder:text-[#8192a5] text-[#173251] focus:outline-hidden focus:ring-1 focus:ring-[#00629b]"
-          />
-        </div>
-
-        {/* Sort Trigger */}
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => setSortByPriority(!sortByPriority)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold transition-colors border ${
-              sortByPriority
-                ? 'bg-[#e2f3fc] border-[#a9c9db] text-[#00629b]'
-                : 'bg-white border-slate-200 text-slate-500'
-            }`}
-          >
-            <SlidersHorizontal className="size-3" />
-            <span>Prioritas Kondisi</span>
-          </button>
-          <span className="text-[10px] text-slate-400 font-medium">
-            Menampilkan {filteredPonds.length} kolam
+    <div className="flex flex-col bg-[#f8fafc] min-h-full text-[#0f172a]">
+      {/* Header - Clean Daylight Top Bar (Figma 437:2554) */}
+      <header className="bg-white border-b border-[#e2e8f0] px-4 pt-3.5 pb-4 flex flex-col gap-1.5 sticky top-0 z-30">
+        <h1 className="text-[20px] font-bold leading-[28px] text-[#0f172a]">
+          Kolam &amp; Ikan
+        </h1>
+        <Link
+          href="/mitra/devices"
+          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#64748b] hover:text-[#0c6b98] w-fit"
+        >
+          <span className="size-1.5 rounded-full bg-[#0d9488]" />
+          <span>
+            {onlineCount}/{devices.length} Sensor Aktif
           </span>
+          <Radio className="size-3.5 text-[#0c6b98]" />
+        </Link>
+      </header>
+
+      <div className="p-4 flex flex-col gap-4">
+        {/* View Mode Tabs (Figma 437:2563) */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode('aktif')}
+            className={`h-10 rounded-full text-[14px] font-semibold transition-colors cursor-pointer ${
+              viewMode === 'aktif'
+                ? 'bg-[#0c6b98] text-white'
+                : 'bg-white border border-[#e2e8f0] text-[#0f172a]'
+            }`}
+          >
+            Kolam Aktif
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('riwayat')}
+            className={`h-10 rounded-full text-[14px] font-semibold transition-colors cursor-pointer ${
+              viewMode === 'riwayat'
+                ? 'bg-[#0c6b98] text-white'
+                : 'bg-white border border-[#e2e8f0] text-[#0f172a]'
+            }`}
+          >
+            Riwayat
+          </button>
         </div>
 
-        {/* Pond Record Cards List (Figma 69:72626 to 69:72756) */}
-        <div className="flex flex-col gap-3">
-          {filteredPonds.length === 0 ? (
-            <div className="p-8 text-center bg-white rounded-xl border border-slate-200/80">
-              <p className="text-xs font-bold text-slate-700">Tidak ada kolam yang cocok</p>
-              <p className="text-[11px] text-slate-400 mt-1">Coba ubah filter atau kata kunci pencarian.</p>
-            </div>
-          ) : (
-            filteredPonds.map((pond) => {
-              const isKritis = pond.status === 'Kritis';
-              const isPerhatian = pond.status === 'Perhatian';
+        {/* Add Pond CTA (Figma 437:2570) */}
+        <Link
+          href="/mitra/ponds/new"
+          className="h-11 rounded-full bg-[#0c6b98] hover:bg-[#09577c] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+        >
+          <Plus className="size-5" />
+          <span>Tambah Kolam Baru</span>
+        </Link>
 
-              const statusColor = isKritis
-                ? 'bg-[#fdebea] text-[#f34860] border-rose-200'
-                : isPerhatian
-                ? 'bg-[#fff3df] text-[#f69b23] border-amber-200'
-                : 'bg-[#e5f8ef] text-[#14b97c] border-emerald-200';
+        {/* 4-Pill Summary (Figma 437:2575) */}
+        <div className="grid grid-cols-4 gap-1.5">
+          <div className="bg-white border border-[#e2e8f0] rounded-xl py-2 px-1.5 text-center">
+            <p className="text-[14px] font-semibold text-[#0f172a]">
+              {summary.total}
+            </p>
+            <p className="text-[11px] font-medium text-[#64748b]">Aktif</p>
+          </div>
+          <div className="bg-white border border-[#e2e8f0] rounded-xl py-2 px-1.5 text-center">
+            <p className="text-[14px] font-semibold text-[#0f172a]">
+              {(totalBiomassKg / 1000).toFixed(1).replace('.', ',')} t
+            </p>
+            <p className="text-[11px] font-medium text-[#64748b]">Biomassa</p>
+          </div>
+          <div className="bg-white border border-[#e2e8f0] rounded-xl py-2 px-1.5 text-center">
+            <p className="text-[14px] font-semibold text-[#0f172a]">
+              {Math.round(dailyFeedTotal)} kg
+            </p>
+            <p className="text-[11px] font-medium text-[#64748b]">Pakan/hr</p>
+          </div>
+          <div className="bg-[#e6f7f4] rounded-xl py-2 px-1.5 text-center">
+            <p className="text-[14px] font-semibold text-[#0f172a]">
+              {harvestReadyCount}
+            </p>
+            <p className="text-[11px] font-medium text-[#0f172a]">Siap Panen</p>
+          </div>
+        </div>
 
-              const dotColor = isKritis
-                ? 'bg-[#f34860]'
-                : isPerhatian
-                ? 'bg-[#f69b23]'
-                : 'bg-[#14b97c]';
+        {/* Status Filter Pills (Figma 437:2596) */}
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          {(
+            [
+              { key: 'Semua', label: `Semua (${summary.total})` },
+              { key: 'Baik', label: `Baik (${summary.baik})` },
+              { key: 'Perhatian', label: `Perhatian (${summary.perhatian})` },
+              { key: 'Kritis', label: `Kritis (${summary.kritis})` },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setStatusFilter(f.key)}
+              className={`h-8 px-3 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                statusFilter === f.key
+                  ? 'bg-[#0f172a] text-white'
+                  : 'bg-white border border-[#e2e8f0] text-[#0f172a]'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
 
-              return (
-                <div
-                  key={pond.id}
-                  className="bg-white border border-[#e7eff4] rounded-xl p-3 flex flex-col gap-2.5 shadow-xs hover:border-slate-300 transition-all"
-                >
-                  {/* Identity Row */}
-                  <div className="flex gap-2.5 items-center">
-                    <div className="size-14 rounded-lg bg-gradient-to-tr from-slate-700 to-slate-900 flex-shrink-0 flex items-center justify-center text-white text-[11px] font-bold">
-                      {pond.name}
-                    </div>
+        {viewMode === 'aktif' ? (
+          <>
+            {/* Featured Pond Card (Figma 437:2610+) */}
+            {featuredPond && (
+              <section className="bg-white border border-[#e2e8f0] rounded-2xl p-3 flex flex-col gap-3">
+                <div className="aspect-video relative rounded-xl overflow-hidden bg-[#ebf5fa]">
+                  <Image
+                    src={featuredPond.imageUrl || '/images/pond-1.jpg'}
+                    alt={featuredPond.name}
+                    fill
+                    className="object-cover"
+                    sizes="360px"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
 
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-0.5">
-                        <h3 className="font-bold text-[13px] text-[#173251] truncate">
-                          {pond.name}
-                        </h3>
-                        <MoreVertical className="size-3.5 text-slate-400 cursor-pointer" />
-                      </div>
+                  <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between">
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                        featuredPond.status === 'Baik'
+                          ? 'bg-[#e6f7f4] text-[#0f172a]'
+                          : featuredPond.status === 'Perhatian'
+                          ? 'bg-[#fef3c7] text-[#0f172a]'
+                          : 'bg-[#fee2e2] text-[#dc2626]'
+                      }`}
+                    >
+                      {featuredPond.status}
+                    </span>
 
-                      <p className="text-[10px] text-[#8192a5]">
-                        {pond.species} · Hari ke-{pond.cycleDay} · {pond.cycleStage}
-                      </p>
-
-                      <div className="mt-1 flex items-center gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${statusColor}`}
-                        >
-                          <span className={`size-1.5 rounded-full ${dotColor} ${isKritis ? 'animate-pulse' : ''}`} />
-                          {pond.status}
-                        </span>
-                      </div>
-                    </div>
+                    <Link
+                      href={`/mitra/ponds/${featuredPond.id}`}
+                      className="px-2.5 py-0.5 rounded-full bg-white/90 text-[#0c6b98] text-[11px] font-semibold hover:bg-white transition-colors"
+                    >
+                      Detail Lengkap ›
+                    </Link>
                   </div>
 
-                  {/* Warning summary note */}
-                  <p className="text-[10px] text-slate-600 font-medium">
-                    {isKritis
-                      ? 'DO di bawah batas aman · Diperbarui 2 menit lalu'
-                      : isPerhatian
-                      ? 'Suhu air meningkat · Diperbarui 2 menit lalu'
-                      : 'Kondisi air optimal & stabil · Diperbarui 2 menit lalu'}
-                  </p>
-
-                  {/* 4 Sensor Metrics */}
-                  <div className="grid grid-cols-4 gap-1.5 p-2 rounded-lg bg-slate-50/70 border border-slate-100 text-[10px]">
-                    <div>
-                      <p className="text-[9px] text-[#8192a5]">pH</p>
-                      <p className="font-bold text-[#173251]">{pond.telemetry.ph.toFixed(1)}</p>
-                    </div>
-                    <div>
-                      <p className="text-[9px] text-[#8192a5]">Suhu</p>
-                      <p className="font-bold text-[#173251]">
-                        {pond.telemetry.temperatureC.toFixed(0)}°C
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[9px] text-[#8192a5]">DO</p>
-                      <p className={`font-bold ${isKritis ? 'text-[#f34860]' : 'text-[#173251]'}`}>
-                        {pond.telemetry.dissolvedOxygenMgL.toFixed(1)} mg/L
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[9px] text-[#8192a5]">Kekeruhan</p>
-                      <p className="font-bold text-[#173251]">
-                        {pond.telemetry.turbidityNtu} NTU
-                      </p>
-                    </div>
+                  <div className="absolute bottom-2.5 left-3 right-3 text-white">
+                    <p className="text-[16px] font-bold leading-tight">
+                      {featuredPond.name} • {featuredPond.species}
+                    </p>
+                    <p className="text-[11px] text-white/90">
+                      Hari ke-{featuredPond.cycleDay} ({featuredPond.cycleStage}) •{' '}
+                      {featuredPond.harvest.estimatedBiomassKg} kg biomassa
+                    </p>
                   </div>
-
-                  {/* Action Link */}
-                  <Link
-                    href={`/mitra/ponds/${pond.id}`}
-                    className="flex items-center justify-center py-2 px-3 rounded-lg bg-white border border-[#a9c9db] text-[#00629b] text-xs font-bold hover:bg-slate-50 transition-colors text-center"
-                  >
-                    <span>Lihat Detail Kolam</span>
-                    <ChevronRight className="size-3.5 ml-1" />
-                  </Link>
                 </div>
-              );
-            })
-          )}
-        </div>
+
+                {/* 4 Water Metrics */}
+                <div className="grid grid-cols-4 gap-1.5">
+                  <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-2 text-center">
+                    <p className="text-[10px] text-[#64748b] font-medium">pH</p>
+                    <p className="text-[14px] font-bold text-[#0f172a]">
+                      {formatReading(featuredPond.telemetry.ph, 1)}
+                    </p>
+                  </div>
+                  <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-2 text-center">
+                    <p className="text-[10px] text-[#64748b] font-medium">Suhu</p>
+                    <p className="text-[14px] font-bold text-[#0f172a]">
+                      {formatReading(featuredPond.telemetry.temperatureC, 1)}°C
+                    </p>
+                  </div>
+                  <div
+                    className={`rounded-xl p-2 text-center border ${
+                      featuredPond.telemetry.dissolvedOxygenMgL == null
+                        ? 'bg-[#f8fafc] border-[#e2e8f0]'
+                        : featuredPond.telemetry.dissolvedOxygenMgL < 4
+                        ? 'bg-[#fee2e2] border-[#dc2626]/40'
+                        : 'bg-[#e6f7f4] border-[#0d9488]/30'
+                    }`}
+                  >
+                    <p className="text-[10px] text-[#64748b] font-medium">DO</p>
+                    <p
+                      className={`font-bold text-[#0f172a] ${
+                        featuredPond.telemetry.dissolvedOxygenMgL == null
+                          ? 'text-[10px] leading-[18px] text-[#64748b]'
+                          : 'text-[14px]'
+                      }`}
+                    >
+                      {featuredPond.telemetry.dissolvedOxygenMgL != null
+                        ? formatReading(featuredPond.telemetry.dissolvedOxygenMgL, 1)
+                        : 'Belum tersedia'}
+                    </p>
+                  </div>
+                  <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-2 text-center">
+                    <p className="text-[10px] text-[#64748b] font-medium">NTU</p>
+                    <p className="text-[14px] font-bold text-[#0f172a]">
+                      {formatReading(featuredPond.telemetry.turbidityNtu, 1)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Feeding Stepper & Log (Figma 437:2876) */}
+                <div className="border-t border-[#e2e8f0] pt-3 flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="font-semibold text-[#0f172a]">
+                      Catat Pakan Hari Ini
+                    </span>
+                    <span className="text-[#64748b] font-medium">
+                      Realisasi: {featuredPond.feed.realizedTodayKg} /{' '}
+                      {featuredPond.feed.dailyTargetKg} kg
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 h-11 bg-[#f1f5f9] rounded-full px-1.5 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => setFeedStepKg((v) => Math.max(1, v - 1))}
+                        className="size-8 rounded-full bg-white flex items-center justify-center text-[#0f172a] hover:bg-slate-50 cursor-pointer"
+                        aria-label="Kurangi berat pakan"
+                      >
+                        <Minus className="size-4" />
+                      </button>
+                      <span className="text-[14px] font-bold text-[#0f172a]">
+                        {feedStepKg} kg
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setFeedStepKg((v) => v + 1)}
+                        className="size-8 rounded-full bg-[#0d9488] flex items-center justify-center text-white hover:bg-[#0b7e73] cursor-pointer"
+                        aria-label="Tambah berat pakan"
+                      >
+                        <Plus className="size-4" />
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleLogFeed}
+                      className="h-11 px-4 rounded-full bg-[#0c6b98] hover:bg-[#09577c] text-white text-[13px] font-semibold cursor-pointer shrink-0 transition-colors"
+                    >
+                      Catat Pakan
+                    </button>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Section - Kolam Lainnya (Figma 437:2894) */}
+            <section className="flex flex-col gap-2.5">
+              <h2 className="text-[16px] font-semibold text-[#0f172a]">
+                Kolam Lainnya
+              </h2>
+
+              <div className="bg-white border border-[#e2e8f0] rounded-2xl divide-y divide-[#e2e8f0] overflow-hidden">
+                {(otherPonds.length > 0 ? otherPonds : filteredPonds).map((pond) => {
+                  const pillCls =
+                    pond.status === 'Baik'
+                      ? 'bg-[#e6f7f4] text-[#0f172a]'
+                      : pond.status === 'Perhatian'
+                      ? 'bg-[#fef3c7] text-[#0f172a]'
+                      : 'bg-[#fee2e2] text-[#dc2626]';
+
+                  return (
+                    <div
+                      key={pond.id}
+                      className="p-3 flex items-center gap-3 hover:bg-[#f8fafc] transition-colors"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPondId(pond.id)}
+                        className="relative size-11 rounded-xl overflow-hidden shrink-0 border border-[#e2e8f0] cursor-pointer"
+                      >
+                        <Image
+                          src={pond.imageUrl || '/images/pond-1.jpg'}
+                          alt={pond.name}
+                          fill
+                          className="object-cover"
+                          sizes="44px"
+                        />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPondId(pond.id)}
+                        className="flex-1 min-w-0 text-left cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[14px] font-semibold text-[#0f172a] truncate">
+                            {pond.name} • {pond.species}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${pillCls}`}
+                          >
+                            {pond.status}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#64748b] font-medium mt-0.5">
+                          H-{pond.cycleDay} •{' '}
+                          {pond.telemetry.dissolvedOxygenMgL != null
+                            ? `DO ${formatReading(pond.telemetry.dissolvedOxygenMgL, 1)}`
+                            : 'DO Belum tersedia'}{' '}
+                          • pH {formatReading(pond.telemetry.ph, 1)}
+                        </p>
+                      </button>
+
+                      <Link
+                        href={`/mitra/ponds/${pond.id}`}
+                        className="p-1.5 rounded-full hover:bg-[#f1f5f9] text-[#64748b] shrink-0"
+                        aria-label={`Buka detail ${pond.name}`}
+                      >
+                        <ChevronRight className="size-4" />
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </>
+        ) : (
+          /* Riwayat Tab */
+          <section className="bg-white border border-[#e2e8f0] rounded-2xl p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-semibold text-[#0f172a]">
+                Riwayat Siklus &amp; Panen
+              </h2>
+              <button
+                type="button"
+                onClick={() => setViewMode('aktif')}
+                className="text-[12px] font-medium text-[#0c6b98] flex items-center gap-0.5 cursor-pointer"
+              >
+                <ChevronLeft className="size-3.5" /> Kembali
+              </button>
+            </div>
+            <div className="divide-y divide-[#e2e8f0]">
+              {ponds.map((p) => (
+                <Link
+                  key={p.id}
+                  href={`/mitra/ponds/${p.id}`}
+                  className="py-3 flex items-center justify-between hover:bg-[#f8fafc] rounded-lg px-1 transition-colors"
+                >
+                  <div>
+                    <p className="text-[13px] font-semibold text-[#0f172a]">
+                      {p.name} ({p.species})
+                    </p>
+                    <p className="text-[11px] text-[#64748b]">
+                      Tebar {p.stockedDate} • SR {p.harvest.survivalRatePct}% •{' '}
+                      {p.harvest.estimatedBiomassKg} kg
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-semibold text-[#0c6b98]">
+                    {p.harvest.readinessStatus}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

@@ -50,15 +50,32 @@ export default function DataKolam() {
     toast.success('Kolam berhasil ditambahkan!');
   };
 
-  const handleContinue = () => {
-    toast.success('Data kolam tersimpan!');
-    router.push('/mitra/onboarding/installation');
+  const handleContinue = async () => {
+    try {
+      const res = await fetch('/api/mitra/onboarding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          step: 'ponds',
+          ponds: ponds.map((p) => ({
+            name: p.name,
+            species: p.species.replace(/^Ikan\s+/i, '') || 'Nila',
+            areaM2: Math.round((parseFloat(p.area.replace(',', '.')) || 0.2) * 1000),
+          })),
+        }),
+      });
+      if (!res.ok) throw new Error();
+      toast.success('Data kolam tersimpan ke database!');
+      router.push('/mitra/onboarding/installation');
+    } catch {
+      toast.error('Gagal menyimpan data kolam');
+    }
   };
 
   return (
     <div
-      className="w-full min-h-screen bg-gradient-to-b from-white via-white via-[68%] to-[#edf7fb] flex flex-col justify-between pb-8 select-none"
-      data-node-id="32:4896"
+      className="w-full min-h-screen bg-white flex flex-col justify-between pb-8 select-none"
+      data-node-id="437:1748"
       data-name="Data Kolam"
     >
       <div>
@@ -356,7 +373,7 @@ export default function DataKolam() {
               <button
                 type="button"
                 onClick={handleContinue}
-                className="bg-[#008d91] flex gap-[8px] h-[46px] items-center justify-center rounded-[7px] px-5 text-white font-semibold text-[13.5px] hover:bg-[#007b7f] active:scale-[0.99] transition-all cursor-pointer shadow-sm shrink-0"
+                className="bg-[#00629b] flex gap-[8px] h-[46px] items-center justify-center rounded-[12px] px-5 text-white font-semibold text-[13.5px] hover:bg-[#004f7d] active:scale-[0.99] transition-all cursor-pointer shadow-sm shrink-0"
                 data-node-id="32:4960"
                 data-name="Action"
               >

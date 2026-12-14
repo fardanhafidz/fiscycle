@@ -131,14 +131,14 @@ export default function BuatAkunFiscycle() {
           data-name="Introduction"
         >
           <h1
-            className="font-bold text-[23px] text-[#163252] leading-[1.18] font-sans"
-            data-node-id="9:2626"
+            className="font-bold text-[23px] text-[#0f172a] leading-[1.18] font-sans"
+            data-node-id="437:1221"
           >
             Buat Akun Fiscycle
           </h1>
           <p
-            className="font-normal text-[13px] text-[#748397] leading-[1.4] font-sans mt-[8px]"
-            data-node-id="9:2627"
+            className="font-normal text-[13px] text-[#64748b] leading-[1.4] font-sans mt-[8px]"
+            data-node-id="437:1222"
           >
             Mulai langkah pertamamu bersama Fiscycle.
           </p>
@@ -165,7 +165,7 @@ export default function BuatAkunFiscycle() {
               Nama Lengkap
             </label>
             <div
-              className="bg-white border border-[#e1e7ec] flex gap-[10px] h-[48px] items-center px-[12px] rounded-[7px] w-full focus-within:border-[#00566b] focus-within:ring-1 focus-within:ring-[#00566b]/20 transition-all"
+              className="bg-[#f4f7fa] border border-transparent flex gap-[10px] h-[48px] items-center px-[12px] rounded-[12px] w-full focus-within:bg-white focus-within:border-[#00629b] focus-within:ring-1 focus-within:ring-[#00629b]/20 transition-all"
               data-node-id="9:2631"
               data-name="Input"
             >
@@ -196,7 +196,7 @@ export default function BuatAkunFiscycle() {
               Nomor HP
             </label>
             <div
-              className="bg-white border border-[#e1e7ec] flex gap-[10px] h-[48px] items-center px-[12px] rounded-[7px] w-full focus-within:border-[#00566b] focus-within:ring-1 focus-within:ring-[#00566b]/20 transition-all"
+              className="bg-[#f4f7fa] border border-transparent flex gap-[10px] h-[48px] items-center px-[12px] rounded-[12px] w-full focus-within:bg-white focus-within:border-[#00629b] focus-within:ring-1 focus-within:ring-[#00629b]/20 transition-all"
               data-node-id="9:2636"
               data-name="Input"
             >
@@ -233,7 +233,7 @@ export default function BuatAkunFiscycle() {
               Email
             </label>
             <div
-              className="bg-white border border-[#e1e7ec] flex gap-[10px] h-[48px] items-center px-[12px] rounded-[7px] w-full focus-within:border-[#00566b] focus-within:ring-1 focus-within:ring-[#00566b]/20 transition-all"
+              className="bg-[#f4f7fa] border border-transparent flex gap-[10px] h-[48px] items-center px-[12px] rounded-[12px] w-full focus-within:bg-white focus-within:border-[#00629b] focus-within:ring-1 focus-within:ring-[#00629b]/20 transition-all"
               data-node-id="9:2642"
               data-name="Input"
             >
@@ -264,7 +264,7 @@ export default function BuatAkunFiscycle() {
               Kata Sandi
             </label>
             <div
-              className="bg-white border border-[#e1e7ec] flex gap-[10px] h-[48px] items-center px-[12px] rounded-[7px] w-full focus-within:border-[#00566b] focus-within:ring-1 focus-within:ring-[#00566b]/20 transition-all"
+              className="bg-[#f4f7fa] border border-transparent flex gap-[10px] h-[48px] items-center px-[12px] rounded-[12px] w-full focus-within:bg-white focus-within:border-[#00629b] focus-within:ring-1 focus-within:ring-[#00629b]/20 transition-all"
               data-node-id="9:2647"
               data-name="Input"
             >
@@ -307,7 +307,7 @@ export default function BuatAkunFiscycle() {
               Konfirmasi Kata Sandi
             </label>
             <div
-              className="bg-white border border-[#e1e7ec] flex gap-[10px] h-[48px] items-center px-[12px] rounded-[7px] w-full focus-within:border-[#00566b] focus-within:ring-1 focus-within:ring-[#00566b]/20 transition-all"
+              className="bg-[#f4f7fa] border border-transparent flex gap-[10px] h-[48px] items-center px-[12px] rounded-[12px] w-full focus-within:bg-white focus-within:border-[#00629b] focus-within:ring-1 focus-within:ring-[#00629b]/20 transition-all"
               data-node-id="9:2653"
               data-name="Input"
             >
@@ -372,7 +372,7 @@ export default function BuatAkunFiscycle() {
           <button
             type="submit"
             disabled={isLoading}
-            className="bg-[#00566b] border border-[#00566b] flex items-center justify-center h-[46px] rounded-[7px] w-full text-white font-bold text-[16px] hover:bg-[#004758] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-[6px] disabled:opacity-50"
+            className="bg-[#00629b] border border-[#00629b] flex items-center justify-center h-[46px] rounded-[12px] w-full text-white font-bold text-[16px] hover:bg-[#004f7d] active:scale-[0.99] transition-all shadow-sm cursor-pointer mt-[6px] disabled:opacity-50"
             data-node-id="9:2660"
             data-name="Button"
           >

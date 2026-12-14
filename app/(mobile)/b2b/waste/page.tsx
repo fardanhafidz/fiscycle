@@ -1,310 +1,336 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useAuthStore } from '@/store/useAuthStore';
-import { useWastePointStore, SubmitWastePayload } from '@/store/useWastePointStore';
-import { WasteCategory } from '@/lib/types';
-import { formatNumberId, formatRupiah, formatDateId } from '@/lib/format';
+import Image from 'next/image';
+import Link from 'next/link';
 import {
-  CheckCircle2,
-  Award,
+  Coins,
+  Leaf,
+  Minus,
+  Plus,
   Truck,
+  Utensils,
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useWastePointStore } from '@/store/useWastePointStore';
+import { POINTS_PER_KG, WASTE_CATEGORY_LABELS } from '@/lib/constants';
+import { formatDateId, formatPoints, formatRupiah } from '@/lib/format';
+import type { WasteCategory } from '@/lib/types';
 
-export default function B2BWastePage() {
-  const { currentUser } = useAuthStore();
-  const { submitWaste, contributions } = useWastePointStore();
+export default function B2BWasteContributionPage() {
+  const currentUser = useAuthStore((s) => s.currentUser);
+  const getWalletByUserId = useWastePointStore((s) => s.getWalletByUserId);
+  const contributions = useWastePointStore((s) => s.contributions);
+  const submitWaste = useWastePointStore((s) => s.submitWaste);
 
+  const [tab, setTab] = useState<'Setor Sampah' | 'Buku Kredit'>('Setor Sampah');
   const [category, setCategory] = useState<WasteCategory>('sisa_dapur');
-  const [estimatedKg, setEstimatedKg] = useState<number>(42);
-  const [pickupDate, setPickupDate] = useState<string>('2026-11-06');
-  const [pickupSlot, setPickupSlot] = useState<string>('08:00 - 10:00 WIB');
+  const [weightKg, setWeightKg] = useState<number>(42);
   const [pickupAddress, setPickupAddress] = useState<string>(
-    'ABC Restaurant - Jl. Raya Darmo No. 88, Surabaya'
+    currentUser?.address || ''
   );
-  const [submittedId, setSubmittedId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const categoryOptions: { key: WasteCategory; label: string; desc: string }[] = [
-    {
-      key: 'sisa_dapur',
-      label: 'Sisa Makanan Dapur',
-      desc: 'Nasi, lauk pauk, dan sisa olahan masak harian.',
-    },
-    {
-      key: 'sayur_buah',
-      label: 'Kulit & Potongan Sayur/Buah',
-      desc: 'Bahan mentah segar dapur tanpa plastik/minyak jenuh.',
-    },
-    {
-      key: 'sisa_ikan',
-      label: 'Limbah Insang & Tulang Ikan',
-      desc: 'Kaya asam amino, sangat disukai biokonversi larva BSF.',
-    },
-    {
-      key: 'campuran_organik',
-      label: 'Campuran Organik Dapur',
-      desc: 'Pilah organik umum tanpa kemasan anorganik.',
-    },
-  ];
+  const resolvedUserId = currentUser?.id ?? '';
+  const contributorName = currentUser?.organizationName || currentUser?.name || 'Mitra B2B';
+  const wallet = resolvedUserId ? getWalletByUserId(resolvedUserId) : undefined;
 
-  const estimatedPoints = Math.round(estimatedKg * 10);
+  const myContributions = contributions.filter(
+    (c) => !resolvedUserId || c.contributorUserId === resolvedUserId
+  );
+
+  const totalWasteKg = wallet?.totalWasteContributedKg ?? 0;
+  const balancePoints = wallet?.balancePoints ?? 0;
+  const lifetimeSavedIdr = (wallet?.lifetimeEarnedPoints ?? 0) * 100;
+  const co2PreventedKg = Math.round(totalWasteKg * 0.25);
+
+  const estimatedPoints = Math.round(weightKg * POINTS_PER_KG);
   const estimatedRupiah = estimatedPoints * 100;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const selectedCat = categoryOptions.find((c) => c.key === category);
+  const handleSchedulePickup = async () => {
+    if (submitting) return;
+    if (!resolvedUserId) {
+      toast.error('Sesi akun tidak ditemukan.');
+      return;
+    }
+    if (weightKg <= 0) {
+      toast.error('Masukkan berat limbah minimal 1 kg');
+      return;
+    }
+    if (!pickupAddress.trim()) {
+      toast.error('Masukkan alamat penjemputan terlebih dahulu');
+      return;
+    }
 
-    const payload: SubmitWastePayload = {
-      contributorUserId: currentUser?.id || 'USR-B2B-01',
-      contributorName: currentUser?.organizationName || 'ABC Restaurant',
-      contributorRole: 'b2b',
-      category,
-      categoryLabel: selectedCat?.label || 'Sisa Dapur & Restoran',
-      estimatedKg,
-      pickupDate,
-      pickupSlot,
-      pickupAddress,
-    };
+    setSubmitting(true);
+    try {
+      const tomorrowIso = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      const created = await submitWaste({
+        contributorUserId: resolvedUserId,
+        contributorName,
+        contributorRole: 'b2b',
+        category,
+        categoryLabel: WASTE_CATEGORY_LABELS[category],
+        estimatedKg: weightKg,
+        pickupDate: tomorrowIso,
+        pickupSlot: '08:00 - 10:00 WIB',
+        pickupAddress: pickupAddress.trim(),
+      });
 
-    const newContrib = submitWaste(payload);
-    setSubmittedId(newContrib.id);
+      toast.success(
+        `Penjemputan ${created.id} (${weightKg} kg) dijadwalkan! Estimasi +${estimatedPoints} Poin.`
+      );
+      setTab('Buku Kredit');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal menjadwalkan penjemputan.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  // Filter contributions submitted by this B2B user
-  const b2bContributions = contributions.filter((c) => c.contributorRole === 'b2b');
-
   return (
-    <div className="min-h-screen bg-[#f3f9fc] pb-24 text-[#173251] font-sans antialiased">
-      {/* Breadcrumb */}
-      <div className="px-4 pt-4 pb-2">
-        <p className="text-[10px] font-normal text-[#8192a5]">
-          Ekosistem Sirkular › <span className="text-[#173251] font-medium">Setor Limbah Organik</span>
-        </p>
-      </div>
-
-      {/* Page Heading */}
-      <div className="px-4 py-2">
-        <h1 className="text-[22px] font-bold text-[#173251] tracking-tight">
-          Setor Limbah Organik
-        </h1>
-        <p className="text-[12px] text-[#71859c] mt-0.5 leading-snug">
-          Jadwalkan penjemputan limbah dapur restoran Anda. Dapatkan 10 Poin per kg untuk subsidi belanja ikan segar.
-        </p>
-      </div>
-
-      {/* Success Confirmation Modal/Banner */}
-      {submittedId && (
-        <div className="px-4 mt-2">
-          <div className="bg-[#e5f8ef] border border-[#a1e5cb] text-[#0e8a5b] p-3.5 rounded-[10px] shadow-xs space-y-2">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="size-5 shrink-0" />
-              <p className="text-[13px] font-bold">
-                Penjemputan Limbah Terjadwal! ({submittedId})
-              </p>
-            </div>
-            <p className="text-[11px] leading-relaxed">
-              Tim logistik Fiscycle akan menjemput limbah Anda pada{' '}
-              <strong>{formatDateId(pickupDate)}</strong> ({pickupSlot}). Estimasi{' '}
-              <strong>+{estimatedPoints} Poin</strong> akan langsung masuk ke dompet Anda begitu diverifikasi oleh admin.
-            </p>
-            <button
-              onClick={() => setSubmittedId(null)}
-              className="text-[11px] font-bold text-[#00629b] bg-white border border-[#a9c9db] px-3 py-1.5 rounded-[5px] mt-1 hover:bg-slate-50 transition"
-            >
-              Jadwalkan Setoran Baru
-            </button>
-          </div>
+    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] pb-24">
+      {/* Header (Figma 437:5579) */}
+      <header className="sticky top-0 z-20 bg-white border-b border-[#e8eef3] px-4 py-3.5 flex items-center justify-between">
+        <div>
+          <h1 className="text-[19px] font-bold text-[#0f172a] leading-tight">
+            Kontribusi Sirkular
+          </h1>
+          <p className="text-[11px] font-medium text-[#64748b]">
+            Limbah ke Diskon Pengadaan
+          </p>
         </div>
-      )}
 
-      {/* Waste Submission Form */}
-      <div className="px-4 mt-3">
-        <form
-          onSubmit={handleSubmit}
-          className="bg-white border border-[#e7eff4] rounded-[12px] p-4 shadow-xs space-y-3.5"
+        <Link
+          href="/b2b/wallet"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#ecfdf5] border border-[#99f6e4] px-3 py-1.5 text-[11.5px] font-semibold text-[#0d9488]"
         >
-          {/* Category Selector */}
-          <div>
-            <label className="text-[12px] font-bold text-[#173251] block mb-1.5">
-              1. Pilih Kategori Limbah Organik
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {categoryOptions.map((opt) => (
-                <button
-                  type="button"
-                  key={opt.key}
-                  onClick={() => setCategory(opt.key)}
-                  className={`p-2.5 rounded-[8px] text-left border transition ${
-                    category === opt.key
-                      ? 'bg-[#e2f3fc] border-[#00629b] text-[#00629b]'
-                      : 'bg-[#f8fbfd] border-[#e1e7ec] text-[#5b738e] hover:bg-slate-50'
-                  }`}
-                >
-                  <p className="text-[11.5px] font-bold leading-tight">{opt.label}</p>
-                  <p className="text-[9.5px] opacity-80 mt-1 leading-snug line-clamp-2">
-                    {opt.desc}
-                  </p>
-                </button>
-              ))}
-            </div>
-          </div>
+          <Coins className="size-3.5" />
+          <span>{formatPoints(balancePoints)}</span>
+        </Link>
+      </header>
 
-          {/* Weight Estimation */}
-          <div>
-            <label className="text-[12px] font-bold text-[#173251] flex justify-between items-center mb-1">
-              <span>2. Estimasi Berat Limbah (kg)</span>
-              <span className="text-[#00629b] font-bold text-[14px]">
-                {estimatedKg} kg
-              </span>
-            </label>
-            <input
-              type="range"
-              min={10}
-              max={250}
-              step={5}
-              value={estimatedKg}
-              onChange={(e) => setEstimatedKg(Number(e.target.value))}
-              className="w-full accent-[#00629b]"
-            />
-            {/* Presets */}
-            <div className="flex gap-1.5 mt-1.5">
-              {[20, 42, 90, 150].map((preset) => (
-                <button
-                  type="button"
-                  key={preset}
-                  onClick={() => setEstimatedKg(preset)}
-                  className={`flex-1 py-1 text-[10.5px] font-semibold rounded-[5px] border ${
-                    estimatedKg === preset
-                      ? 'bg-[#00629b] text-white border-[#00629b]'
-                      : 'bg-[#f8fbfd] border-[#e1e7ec] text-[#71859c]'
-                  }`}
-                >
-                  {preset} kg
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Reward Points Preview Callout */}
-          <div className="bg-[#f3fbf7] border border-[#d2edd7] rounded-[8px] p-3 flex items-center justify-between text-[11px]">
-            <div className="flex items-center gap-2">
-              <Award className="size-4 text-[#f69b23]" />
-              <div>
-                <p className="font-bold text-[#173251]">Potensi Reward Poin</p>
-                <p className="text-[10px] text-[#206941]">10 Poin per kg diverifikasi</p>
-              </div>
-            </div>
-            <div className="text-right">
-              <span className="text-[14px] font-bold text-[#14b97c]">
-                +{formatNumberId(estimatedPoints)} Poin
-              </span>
-              <p className="text-[9.5px] text-[#8192a5]">Diskon {formatRupiah(estimatedRupiah)}</p>
-            </div>
-          </div>
-
-          {/* Pickup Date & Slot */}
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="text-[11px] font-bold text-[#173251] block mb-1">
-                Tanggal Jemput
-              </label>
-              <input
-                type="date"
-                value={pickupDate}
-                onChange={(e) => setPickupDate(e.target.value)}
-                className="w-full bg-[#f8fbfd] border border-[#dce6ee] rounded-[6px] h-9 px-2 text-[11px] text-[#173251] focus:outline-hidden"
+      <div className="px-4 pt-4 space-y-4">
+        {/* Section - Dampak & Penghematan (Figma 437:5591) */}
+        <div className="bg-white border border-[#e8eef3] rounded-2xl p-4 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="relative size-16 rounded-xl overflow-hidden shrink-0">
+              <Image
+                src="/images/bsf-batch-1.jpg"
+                alt="Unit BSF Mitra Tambak"
+                fill
+                className="object-cover"
               />
             </div>
 
-            <div>
-              <label className="text-[11px] font-bold text-[#173251] block mb-1">
-                Slot Waktu
-              </label>
-              <select
-                value={pickupSlot}
-                onChange={(e) => setPickupSlot(e.target.value)}
-                className="w-full bg-[#f8fbfd] border border-[#dce6ee] rounded-[6px] h-9 px-2 text-[11px] text-[#173251] focus:outline-hidden"
-              >
-                <option value="08:00 - 10:00 WIB">Pagi (08:00 - 10:00 WIB)</option>
-                <option value="14:00 - 16:00 WIB">Siang (14:00 - 16:00 WIB)</option>
-                <option value="20:00 - 22:00 WIB">Malam (20:00 - 22:00 WIB)</option>
-              </select>
+            <div className="flex-1 min-w-0">
+              <p className="text-[28px] font-extrabold text-[#0f172a] leading-tight">
+                {totalWasteKg} kg
+              </p>
+              <p className="text-[11.5px] font-medium text-[#0f172a]">
+                Limbah dialihkan → Unit BSF
+              </p>
+            </div>
+
+            <span className="rounded-full bg-[#ecfdf5] px-3 py-1.5 text-[11px] font-semibold text-[#0d9488] shrink-0">
+              ESG
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="bg-[#f8fafc] border border-[#e8eef3] rounded-xl px-3 py-2">
+              <p className="text-[11px] font-medium text-[#64748b]">
+                Total Hemat
+              </p>
+              <p className="text-[14px] font-semibold text-[#00629b]">
+                {formatRupiah(lifetimeSavedIdr)}
+              </p>
+            </div>
+            <div className="bg-[#f8fafc] border border-[#e8eef3] rounded-xl px-3 py-2">
+              <p className="text-[11px] font-medium text-[#64748b]">
+                Emisi Dicegah
+              </p>
+              <p className="text-[14px] font-semibold text-[#0f172a]">
+                {co2PreventedKg} kg CO₂e
+              </p>
             </div>
           </div>
+        </div>
 
-          {/* Pickup Address */}
-          <div>
-            <label className="text-[11px] font-bold text-[#173251] block mb-1">
-              Alamat Penjemputan
-            </label>
-            <input
-              type="text"
-              value={pickupAddress}
-              onChange={(e) => setPickupAddress(e.target.value)}
-              className="w-full bg-[#f8fbfd] border border-[#dce6ee] rounded-[6px] h-9 px-2.5 text-[11px] text-[#173251] focus:outline-hidden"
-            />
-          </div>
-
-          {/* Submit Button */}
-          <button
-            type="submit"
-            className="w-full bg-[#00629b] hover:bg-[#005180] text-white font-bold text-[12px] min-h-[42px] rounded-[7px] flex items-center justify-center gap-1.5 transition active:scale-[0.99] shadow-xs"
-          >
-            <Truck className="size-4" />
-            Jadwalkan Penjemputan Kurir Fiscycle
-          </button>
-        </form>
-      </div>
-
-      {/* Riwayat Setoran Limbah */}
-      <div className="px-4 mt-4 space-y-2.5">
-        <h2 className="text-[14px] font-bold text-[#173251]">
-          Riwayat Setoran Limbah Resto
-        </h2>
-
-        <div className="space-y-2">
-          {b2bContributions.map((contrib) => (
-            <div
-              key={contrib.id}
-              className="bg-white border border-[#e7eff4] rounded-[10px] p-3 shadow-xs space-y-1.5"
+        {/* Mode Tablist (Figma 437:5612) */}
+        <div className="bg-white border border-[#e8eef3] rounded-[14px] p-1 flex gap-1">
+          {(['Setor Sampah', 'Buku Kredit'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={`flex-1 h-9 rounded-[10px] text-[11.5px] font-medium transition ${
+                tab === t
+                  ? 'bg-[#00629b] text-white'
+                  : 'text-[#64748b] hover:text-[#0f172a]'
+              }`}
             >
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[10px] font-bold text-[#00629b] bg-[#eef6fa] px-1.5 py-0.2 rounded-[3px]">
-                      {contrib.id}
-                    </span>
-                    <span className="text-[12px] font-bold text-[#173251]">
-                      {contrib.categoryLabel}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-[#8192a5] mt-0.5">
-                    Jadwal Jemput: {formatDateId(contrib.pickupDate)} ({contrib.pickupSlot})
-                  </p>
-                </div>
-
-                <span
-                  className={`text-[9.5px] font-bold px-2 py-0.5 rounded-[4px] ${
-                    contrib.status === 'Diterima'
-                      ? 'bg-[#e5f8ef] text-[#14b97c]'
-                      : 'bg-[#fff3df] text-[#f69b23]'
-                  }`}
-                >
-                  {contrib.status}
-                </span>
-              </div>
-
-              <div className="text-[11px] flex justify-between pt-1 border-t border-slate-100">
-                <span className="text-[#8192a5]">
-                  Berat: {contrib.actualKg ? `${contrib.actualKg} kg (aktual)` : `${contrib.estimatedKg} kg (estimasi)`}
-                </span>
-                <span className="font-bold text-[#00629b]">
-                  {contrib.pointsAwarded > 0 ? `+${contrib.pointsAwarded} Poin` : 'Menunggu Timbang'}
-                </span>
-              </div>
-            </div>
+              {t}
+            </button>
           ))}
         </div>
+
+        {tab === 'Setor Sampah' ? (
+          <div className="bg-white border border-[#e8eef3] rounded-2xl p-4 space-y-3.5">
+            <p className="text-[14px] font-semibold text-[#0f172a]">
+              Jenis Limbah Terpilah
+            </p>
+
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { id: 'sisa_dapur', label: 'Sisa Dapur', icon: Utensils },
+                  { id: 'sayur_buah', label: 'Sayur & Buah', icon: Leaf },
+                ] as const
+              ).map((item) => {
+                const Icon = item.icon;
+                const active = category === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setCategory(item.id)}
+                    className={`h-10 rounded-xl border px-3 flex items-center justify-center gap-1.5 text-[11.5px] font-medium transition ${
+                      active
+                        ? 'bg-[#eff6ff] border-[1.5px] border-[#00629b] text-[#0f172a]'
+                        : 'bg-[#f8fafc] border-[#e8eef3] text-[#475569]'
+                    }`}
+                  >
+                    <Icon className="size-4 text-[#00629b]" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Weight Stepper */}
+            <div className="bg-[#f8fafc] border border-[#e8eef3] rounded-xl h-11 px-1.5 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setWeightKg((w) => Math.max(5, w - 5))}
+                className="size-8 rounded-[10px] bg-white border border-[#e8eef3] flex items-center justify-center text-[#0f172a]"
+                aria-label="Kurangi berat"
+              >
+                <Minus className="size-4" />
+              </button>
+
+              <div className="flex items-center gap-1">
+                <input
+                  type="number"
+                  min={1}
+                  value={weightKg}
+                  onChange={(e) =>
+                    setWeightKg(Math.max(1, Number(e.target.value)))
+                  }
+                  className="w-14 text-center bg-transparent text-[14px] font-semibold text-[#0f172a] focus:outline-none"
+                />
+                <span className="text-[14px] font-semibold text-[#0f172a]">
+                  kg
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setWeightKg((w) => w + 5)}
+                className="size-8 rounded-[10px] bg-[#0d9488] text-white flex items-center justify-center"
+                aria-label="Tambah berat"
+              >
+                <Plus className="size-4" />
+              </button>
+            </div>
+
+            {/* Estimated Credit Row */}
+            <div className="bg-[#f8fafc] border border-[#e8eef3] rounded-xl px-3 py-2 flex items-center justify-between">
+              <span className="text-[11.5px] font-medium text-[#0f172a]">
+                Estimasi Kredit
+              </span>
+              <span className="text-[13.5px] font-semibold text-[#0d9488]">
+                +{estimatedPoints} Poin ({formatRupiah(estimatedRupiah)})
+              </span>
+            </div>
+
+            <label className="block space-y-1">
+              <span className="text-[11px] font-medium text-[#64748b]">
+                Alamat Penjemputan
+              </span>
+              <input
+                type="text"
+                value={pickupAddress}
+                onChange={(e) => setPickupAddress(e.target.value)}
+                placeholder="Masukkan alamat lengkap dapur/restoran"
+                className="w-full h-10 px-3 rounded-xl bg-[#f8fafc] border border-[#e8eef3] text-[12px] text-[#0f172a]"
+              />
+            </label>
+
+            <div className="flex items-center gap-2 text-[11px] font-medium text-[#64748b]">
+              <Truck className="size-4 text-[#00629b] shrink-0" />
+              <span>Jemput Besok 08:00–10:00 → Unit BSF Mitra Fiscycle</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSchedulePickup}
+              disabled={submitting}
+              className="w-full h-11 rounded-xl bg-[#00629b] hover:bg-[#005282] disabled:opacity-60 text-white text-[14px] font-semibold transition active:scale-[0.99]"
+            >
+              {submitting ? 'Menjadwalkan...' : 'Jadwalkan Penjemputan'}
+            </button>
+          </div>
+        ) : (
+          <div className="bg-white border border-[#e8eef3] rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-bold text-[#0f172a]">
+                Riwayat &amp; Ketertelusuran Limbah
+              </h2>
+              <Link
+                href="/b2b/wallet"
+                className="text-[11.5px] font-semibold text-[#00629b]"
+              >
+                Lihat Dompet →
+              </Link>
+            </div>
+
+            <div className="space-y-2.5">
+              {myContributions.map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-[#f8fafc] border border-[#e8eef3] rounded-xl p-3 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-bold text-[#0f172a]">
+                      <span className="font-mono text-[#00629b]">{item.id}</span> ·{' '}
+                      {item.actualKg ?? item.estimatedKg} kg ({item.categoryLabel})
+                    </p>
+                    <p className="text-[11px] text-[#64748b] truncate">
+                      {formatDateId(item.pickupDate)} ·{' '}
+                      {item.bsfBatchId
+                        ? `Terhubung ${item.bsfBatchId}`
+                        : 'Menunggu timbang admin'}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold shrink-0 ${
+                      item.status === 'Diterima'
+                        ? 'bg-[#ecfdf5] text-[#0d9488]'
+                        : 'bg-[#fffbeb] text-[#b45309]'
+                    }`}
+                  >
+                    {item.status === 'Diterima'
+                      ? `+${item.pointsAwarded} Poin`
+                      : item.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
