@@ -12,6 +12,8 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import ExpoAiFleetRadar from '@/components/ai/ExpoAiFleetRadar';
+import { isSeededDemoAccount } from '@/lib/seededAccount';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useMitraStore } from '@/store/useMitraStore';
 import { useWastePointStore } from '@/store/useWastePointStore';
@@ -27,9 +29,11 @@ export default function MitraDashboardPage() {
     bsfBatches,
     allocationOffers,
     getPondSummaryCounts,
+    loadSensorPonds,
     resolvePondAlert,
     toggleTaskCompleted,
   } = useMitraStore();
+  const isSeededDemo = isSeededDemoAccount(currentUser);
   const contributions = useWastePointStore((s) => s.contributions);
 
   const summary = getPondSummaryCounts();
@@ -157,6 +161,14 @@ export default function MitraDashboardPage() {
             </div>
           </Link>
         </section>
+
+        {isSeededDemo && (
+          <ExpoAiFleetRadar
+            ponds={ponds}
+            variant="mobile"
+            onSync={loadSensorPonds}
+          />
+        )}
 
         {/* Section - Perlu Ditangani (Figma 437:2402) */}
         <section className="flex flex-col gap-3">

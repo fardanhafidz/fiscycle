@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import type { Role, User } from '@/lib/types';
+import { isSeededDemoAccount } from '@/lib/seededAccount';
 import { getDb } from './db';
 
 const COOKIE = 'fiscycle_session';
@@ -95,6 +96,10 @@ export async function getSessionUser(): Promise<User | null> {
       partnerTokenVerified: Boolean(row.partner_token_verified),
       onboardingCompleted: Boolean(row.onboarding_completed),
       serverAccount: true,
+      isSeededAccount: isSeededDemoAccount({
+        id: String(row.id),
+        email: String(row.email),
+      }),
     };
   } catch (error) {
     console.error('Gagal membaca sesi pengguna:', error);

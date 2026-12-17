@@ -1,4 +1,9 @@
 import type {
+  WaterAiEngine,
+  WaterAnomalyReport,
+  WaterRiskReport,
+} from '@/lib/ai/waterV3';
+import type {
   FishOrder,
   WaterTelemetry,
   PondStatus,
@@ -17,13 +22,17 @@ export interface AiHealthResponse {
 
 export interface WaterAnalysisResponse {
   ok: boolean;
-  mode?: string;
+  mode?: 'LIVE_FASTAPI' | 'DETERMINISTIC_FALLBACK';
+  aiEngine?: WaterAiEngine;
+  releaseVersion?: string;
   pondId: string;
   pondName: string;
   species: string;
   status: PondStatus;
-  activeInsight: AiInsight | null;
+  activeInsight?: AiInsight | null;
   telemetry: WaterTelemetry;
+  anomaly?: WaterAnomalyReport | null;
+  risk?: WaterRiskReport | null;
   recommendations: Array<{
     title: string;
     action: string;

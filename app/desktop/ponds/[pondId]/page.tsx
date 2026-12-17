@@ -3,57 +3,97 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { CheckCircle2, ChevronLeft, RefreshCw, Sparkles } from 'lucide-react';
+import { CheckCircle2, ChevronLeft } from 'lucide-react';
 import { toast } from 'sonner';
+import WaterAiDiagnosticsCard from '@/components/ai/WaterAiDiagnosticsCard';
 import DesktopTopBar from '@/components/desktop/DesktopTopBar';
+import type {
+  WaterAiEngine,
+  WaterAnomalyReport,
+  WaterRiskReport,
+} from '@/lib/ai/waterV3';
+import { useAuthStore } from '@/store/useAuthStore';
 import { useMitraStore } from '@/store/useMitraStore';
+import { isSeededDemoAccount } from '@/lib/seededAccount';
 import { formatReading } from '@/lib/format';
 
 export default function DesktopPondDetailPage() {
   const params = useParams<{ pondId: string }>();
   const pondId = params?.pondId || '';
+  const currentUser = useAuthStore((s) => s.currentUser);
   const { farm, ponds, resolvePondAlert } = useMitraStore();
   const pond = ponds.find((p) => p.id === pondId);
 
   const [aiLoading, setAiLoading] = useState(false);
-  const [aiMode, setAiMode] = useState<string | null>(null);
-  const [forecasts, setForecasts] = useState<
-    Array<{ horizon_minutes: number; ph: number; temperature_c: number; turbidity_ntu: number }>
-  >([]);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiEngine, setAiEngine] = useState<WaterAiEngine | null>(null);
+  const [aiAnomaly, setAiAnomaly] = useState<WaterAnomalyReport | null>(null);
+  const [aiRisk, setAiRisk] = useState<WaterRiskReport | null>(null);
   const [recommendations, setRecommendations] = useState<
     Array<{ title: string; action: string; severity: string }>
   >([]);
 
-  const fetchForecast = async () => {
-    if (!pond) return;
+  const fetchDiagnostics = async (signal?: AbortSignal) => {
+    if (!pond || signal?.aborted) return;
     setAiLoading(true);
+    setAiError(null);
     try {
-      const q = new URLSearchParams({
-        ph: String(pond.telemetry.ph ?? 7.2),
-        temperatureC: String(pond.telemetry.temperatureC ?? 28.5),
-        turbidityNtu: String(pond.telemetry.turbidityNtu ?? 12),
-      });
+      const q = new URLSearchParams();
+      if (pond.telemetry.ph != null) q.set('ph', String(pond.telemetry.ph));
+      if (pond.telemetry.temperatureC != null) {
+        q.set('temperatureC', String(pond.telemetry.temperatureC));
+      }
+      if (pond.telemetry.turbidityNtu != null) {
+        q.set('turbidityNtu', String(pond.telemetry.turbidityNtu));
+      }
+      if (pond.telemetry.tdsPpm != null) {
+        q.set('tdsPpm', String(pond.telemetry.tdsPpm));
+      }
       if (pond.telemetry.dissolvedOxygenMgL != null) {
         q.set('doMgL', String(pond.telemetry.dissolvedOxygenMgL));
       }
-      const res = await fetch(`/api/ai/recommend/${pond.id}?${q.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setAiMode(data.mode || null);
-        if (Array.isArray(data.forecasts)) setForecasts(data.forecasts);
-        if (Array.isArray(data.recommendations)) setRecommendations(data.recommendations);
+      const qs = q.toString();
+      const res = await fetch(
+        `/api/ai/recommend/${pond.id}${qs ? `?${qs}` : ''}`,
+        { signal }
+      );
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
       }
-    } catch {
-      // safe fallback
+      const data = await res.json();
+      setAiEngine(data.aiEngine ?? null);
+      setAiAnomaly(data.anomaly ?? null);
+      setAiRisk(data.risk ?? null);
+      setRecommendations(
+        Array.isArray(data.recommendations) ? data.recommendations : []
+      );
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      setAiError('Gagal memuat analisis anomali & risiko AI.');
     } finally {
-      setAiLoading(false);
+      if (!signal?.aborted) {
+        setAiLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    if (pond) fetchForecast();
+    if (!pond) return;
+    const controller = new AbortController();
+    const micro = Promise.resolve().then(() =>
+      fetchDiagnostics(controller.signal)
+    );
+    void micro;
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pond?.id]);
+  }, [
+    pond?.id,
+    pond?.telemetry.recordedAt,
+    pond?.telemetry.ph,
+    pond?.telemetry.temperatureC,
+    pond?.telemetry.turbidityNtu,
+    pond?.telemetry.tdsPpm,
+  ]);
 
   if (!pond) {
     return (
@@ -136,43 +176,20 @@ export default function DesktopPondDetailPage() {
           </div>
         </section>
 
-        <section className="bg-white border border-[#e7eff4] rounded-2xl p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="size-4 text-[#00629b]" />
-              <h2 className="text-[16px] font-bold">Prediksi Kualitas Air &amp; DSS AI</h2>
-            </div>
-            <button
-              type="button"
-              onClick={fetchForecast}
-              disabled={aiLoading}
-              className="text-[12px] font-semibold text-[#00629b] inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className={`size-3.5 ${aiLoading ? 'animate-spin' : ''}`} />
-              <span>{aiMode || 'Muat Ulang'}</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {forecasts.map((fc) => (
-              <div key={fc.horizon_minutes} className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-3">
-                <p className="text-[12px] font-bold text-[#00629b]">+{fc.horizon_minutes} Menit</p>
-                <p className="text-[13px] font-semibold mt-1">
-                  pH {fc.ph.toFixed(2)} · {fc.temperature_c.toFixed(1)}°C · {fc.turbidity_ntu.toFixed(1)} NTU
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-2">
-            {recommendations.map((rec, i) => (
-              <div key={i} className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3 text-[12px]">
-                <span className="font-bold text-[#173251]">{rec.title}: </span>
-                <span className="text-[#475569]">{rec.action}</span>
-              </div>
-            ))}
-          </div>
-        </section>
+        <WaterAiDiagnosticsCard
+          loading={aiLoading}
+          error={aiError}
+          aiEngine={aiEngine}
+          anomaly={aiAnomaly}
+          risk={aiRisk}
+          recommendations={recommendations}
+          onRefresh={() => fetchDiagnostics()}
+          variant="desktop"
+          isSeededDemo={isSeededDemoAccount(currentUser)}
+          liveReadings={pond.sensor?.readings ?? []}
+          pondId={pond.id}
+          pondName={pond.name}
+        />
       </div>
     </div>
   );

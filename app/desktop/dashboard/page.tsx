@@ -14,13 +14,18 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import DesktopTopBar from '@/components/desktop/DesktopTopBar';
+import ExpoAiFleetRadar from '@/components/ai/ExpoAiFleetRadar';
+import { isSeededDemoAccount } from '@/lib/seededAccount';
+import { useAuthStore } from '@/store/useAuthStore';
 import { useMitraStore } from '@/store/useMitraStore';
 import { useWastePointStore } from '@/store/useWastePointStore';
 import { formatReading, formatWeightKg } from '@/lib/format';
 
 export default function DesktopDashboardPage() {
-  const { farm, ponds, tasks, devices, bsfBatches, allocationOffers, resolvePondAlert, toggleTaskCompleted } =
+  const currentUser = useAuthStore((s) => s.currentUser);
+  const { farm, ponds, tasks, devices, bsfBatches, allocationOffers, loadSensorPonds, resolvePondAlert, toggleTaskCompleted } =
     useMitraStore();
+  const isSeededDemo = isSeededDemoAccount(currentUser);
   const contributions = useWastePointStore((s) => s.contributions);
 
   const criticalPonds = ponds.filter((p) => p.status === 'Kritis' || p.status === 'Perhatian');
@@ -88,6 +93,14 @@ export default function DesktopDashboardPage() {
             </p>
           </div>
         </section>
+
+        {isSeededDemo && (
+          <ExpoAiFleetRadar
+            ponds={ponds}
+            variant="desktop"
+            onSync={loadSensorPonds}
+          />
+        )}
 
         {/* Main 12-Col Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

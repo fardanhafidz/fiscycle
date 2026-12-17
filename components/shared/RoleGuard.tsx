@@ -7,6 +7,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useMitraStore } from '@/store/useMitraStore';
 import { hydrateWorkspace } from '@/lib/hydrateWorkspace';
 import { getHomeRouteForUser } from '@/lib/routing';
+import { isSeededDemoAccount } from '@/lib/seededAccount';
 import type { Role } from '@/lib/types';
 import { WorkspaceSkeleton } from './WorkspaceSkeleton';
 
@@ -68,11 +69,12 @@ export function RoleGuard({
   useEffect(() => {
     if (!verified) return;
     if (allowedRole !== 'mitra' && allowedRole !== 'admin') return;
+    const pollIntervalMs = isSeededDemoAccount(currentUser) ? 15_000 : 30_000;
     const timer = setInterval(() => {
       useMitraStore.getState().loadSensorPonds();
-    }, 30_000);
+    }, pollIntervalMs);
     return () => clearInterval(timer);
-  }, [verified, allowedRole]);
+  }, [verified, allowedRole, currentUser]);
 
   if (!hydrated || !verified || !currentUser || currentUser.role !== allowedRole) {
     return <WorkspaceSkeleton />;

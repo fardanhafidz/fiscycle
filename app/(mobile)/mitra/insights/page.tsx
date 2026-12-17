@@ -1,20 +1,52 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ChevronLeft, CheckCircle2, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, CheckCircle2, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
+import { extractPondReadingsForAi } from '@/lib/ai/expoDemo';
+import {
+  PARAMETER_LABELS,
+  computeLocalWaterV3,
+  type AnomalyStatus,
+  type RiskHorizon,
+  type RiskLevel,
+} from '@/lib/ai/waterV3';
 import { useMitraStore } from '@/store/useMitraStore';
 import { formatReading } from '@/lib/format';
 
 type InsightFilter = 'semua' | 'kritis' | 'perhatian';
-type HorizonKey = '30' | '60' | '120';
+
+const ANOMALY_LABEL: Record<AnomalyStatus, { text: string; cls: string }> = {
+  normal: { text: 'Normal', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  warning: { text: 'Peringatan', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  anomaly: { text: 'Anomali', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+  invalid_data: { text: 'Data Tidak Valid', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+  insufficient_data: { text: 'Belum Ada Data', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+};
+
+const RISK_LABEL: Record<RiskLevel, { text: string; cls: string }> = {
+  low: { text: 'Rendah', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  moderate: { text: 'Sedang', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  high: { text: 'Tinggi', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+};
 
 export default function MitraInsightsPage() {
   const { ponds, resolvePondAlert } = useMitraStore();
   const [filter, setFilter] = useState<InsightFilter>('semua');
-  const [horizon, setHorizon] = useState<HorizonKey>('30');
+  const [horizon, setHorizon] = useState<RiskHorizon>(30);
+
+  const diagnosticsByPond = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof computeLocalWaterV3>>();
+    for (const pond of ponds) {
+      const readings = extractPondReadingsForAi(pond);
+      const latestIso = readings[readings.length - 1]?.timestamp;
+      const refMs = latestIso ? Date.parse(latestIso) : Date.UTC(2026, 11, 17, 12, 0, 0);
+      map.set(pond.id, computeLocalWaterV3(readings, null, Number.isFinite(refMs) ? refMs : undefined));
+    }
+    return map;
+  }, [ponds]);
 
   const alertPonds = ponds.filter(
     (p) => p.status === 'Kritis' || p.status === 'Perhatian'
@@ -115,6 +147,14 @@ export default function MitraInsightsPage() {
         ) : (
           filteredPonds.map((pond) => {
             const isCrit = pond.status === 'Kritis';
+            const diag = diagnosticsByPond.get(pond.id);
+            const anomalyBadge = diag
+              ? ANOMALY_LABEL[diag.anomaly.status]
+              : ANOMALY_LABEL.insufficient_data;
+            const horizonRisk = diag?.risk.overallByHorizon[horizon] ?? null;
+            const riskBadge = horizonRisk?.riskLevel
+              ? RISK_LABEL[horizonRisk.riskLevel]
+              : null;
             return (
               <article
                 key={pond.id}
@@ -161,12 +201,20 @@ export default function MitraInsightsPage() {
                   </span>
                 </div>
 
-                <h2 className="text-[14px] font-semibold text-[#0f172a]">
-                  {pond.name} • {pond.status}
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-[14px] font-semibold text-[#0f172a]">
+                    {pond.name} • {pond.status}
+                  </h2>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${anomalyBadge.cls}`}
+                  >
+                    Model A: {anomalyBadge.text}
+                  </span>
+                </div>
 
                 <p className="text-[13px] text-[#64748b] leading-[18px]">
-                  {pond.activeInsight?.summary ||
+                  {diag?.anomaly.activeIssues[0] ||
+                    pond.activeInsight?.summary ||
                     (pond.sensor?.issues?.length
                       ? pond.sensor.issues.join(' · ')
                       : 'Parameter air memerlukan penyesuaian pakan & sirkulasi.')}
@@ -176,9 +224,9 @@ export default function MitraInsightsPage() {
                 <div className="flex items-center gap-1.5">
                   {(
                     [
-                      { key: '30', label: '+30 Menit' },
-                      { key: '60', label: '+60 Menit' },
-                      { key: '120', label: '+120 Menit' },
+                      { key: 30, label: '+30 Menit' },
+                      { key: 60, label: '+60 Menit' },
+                      { key: 120, label: '+120 Menit' },
                     ] as const
                   ).map((h) => (
                     <button
@@ -196,17 +244,42 @@ export default function MitraInsightsPage() {
                   ))}
                 </div>
 
-                {/* Telemetry Summary Box */}
-                <div className="bg-[#fee2e2]/60 rounded-xl px-3 py-2 flex flex-col gap-0.5">
-                  <p className="text-[11px] font-semibold text-[#0f172a]">
-                    Pembacaan Saat Ini (Horizon Analisis +{horizon}m)
+                {/* Telemetry & Risk Summary Box */}
+                <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl px-3 py-2.5 flex flex-col gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold text-[#0f172a]">
+                      Indikator Risiko (+{horizon}m):{' '}
+                      <span className="font-extrabold">
+                        {horizonRisk?.riskScore != null
+                          ? `${Math.round(horizonRisk.riskScore)}/100`
+                          : '—'}
+                      </span>
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      {riskBadge && (
+                        <span
+                          className={`text-[9.5px] font-bold px-2 py-0.5 rounded-full border ${riskBadge.cls}`}
+                        >
+                          {riskBadge.text}
+                        </span>
+                      )}
+                      {horizonRisk?.activeViolation && (
+                        <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white inline-flex items-center gap-1">
+                          <AlertTriangle className="size-2.5" />
+                          Pelanggaran Aktif
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-[11px] font-medium text-[#475569] leading-[16px]">
+                    pH {formatReading(pond.telemetry.ph, 2)} • Suhu {formatReading(pond.telemetry.temperatureC, 1)}°C • Kekeruhan {formatReading(pond.telemetry.turbidityNtu, 1)} NTU • TDS{' '}
+                    {pond.telemetry.tdsPpm != null ? `${Math.round(pond.telemetry.tdsPpm)} ppm` : '—'}
                   </p>
-                  <p className="text-[11px] font-medium text-[#0f172a] leading-[16px]">
-                    pH {formatReading(pond.telemetry.ph, 1)} • Suhu {formatReading(pond.telemetry.temperatureC, 1)}°C • Kekeruhan {formatReading(pond.telemetry.turbidityNtu, 1)} NTU • DO:{' '}
-                    {pond.telemetry.dissolvedOxygenMgL != null
-                      ? `${formatReading(pond.telemetry.dissolvedOxygenMgL, 1)} mg/L`
-                      : 'Belum tersedia'}
-                  </p>
+                  {horizonRisk?.highestContributingParameter && (
+                    <p className="text-[10.5px] text-[#0c6b98] font-medium">
+                      Kontributor utama: {PARAMETER_LABELS[horizonRisk.highestContributingParameter]}
+                    </p>
+                  )}
                 </div>
 
                 {/* Action Steps */}

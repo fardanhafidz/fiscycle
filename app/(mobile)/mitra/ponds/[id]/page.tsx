@@ -5,20 +5,26 @@ export const dynamic = 'force-dynamic';
 import React, { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { useAuthStore } from '@/store/useAuthStore';
 import { useMitraStore } from '@/store/useMitraStore';
+import { isSeededDemoAccount } from '@/lib/seededAccount';
 import { toast } from 'sonner';
 import { formatReading } from '@/lib/format';
 import type { FishSpecies, CycleStage } from '@/lib/types';
+import WaterAiDiagnosticsCard from '@/components/ai/WaterAiDiagnosticsCard';
+import type {
+  WaterAiEngine,
+  WaterAnomalyReport,
+  WaterRiskReport,
+} from '@/lib/ai/waterV3';
 import {
   CheckCircle2,
   AlertCircle,
   AlertTriangle,
   BarChart3,
-  Sparkles,
   Cpu,
+  Sparkles,
   ChevronLeft,
-  Clock,
-  RefreshCw,
   X,
 } from 'lucide-react';
 
@@ -26,6 +32,7 @@ function PondDetailContent() {
   const params = useParams<{ id: string }>();
   const pondId = params?.id || '';
 
+  const currentUser = useAuthStore((s) => s.currentUser);
   const { farm, ponds, resolvePondAlert, updatePond } = useMitraStore();
   const pond = ponds.find((p) => p.id === pondId);
 
@@ -39,58 +46,83 @@ function PondDetailContent() {
   const [editPop, setEditPop] = useState('');
   const [editStage, setEditStage] = useState<CycleStage>('Pertumbuhan');
 
-  // AI Forecaster State (Water Quality Models A/B/C + DSS)
+  // AI Diagnostics State (Water Quality Models A & C)
   const [aiLoading, setAiLoading] = useState(false);
-  const [aiMode, setAiMode] = useState<'LIVE_FASTAPI' | 'DETERMINISTIC_FALLBACK' | null>(null);
-  const [forecasts, setForecasts] = useState<Array<{
-    horizon_minutes: number;
-    ph: number;
-    temperature_c: number;
-    turbidity_ntu: number;
-  }>>([]);
-  const [aiRecommendations, setAiRecommendations] = useState<Array<{
-    title: string;
-    action: string;
-    severity: string;
-  }>>([]);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiEngine, setAiEngine] = useState<WaterAiEngine | null>(null);
+  const [aiAnomaly, setAiAnomaly] = useState<WaterAnomalyReport | null>(null);
+  const [aiRisk, setAiRisk] = useState<WaterRiskReport | null>(null);
+  const [aiRecommendations, setAiRecommendations] = useState<
+    Array<{
+      title: string;
+      action: string;
+      severity: string;
+    }>
+  >([]);
 
-  const fetchWaterForecast = async () => {
-    if (!pond) return;
+  const fetchWaterDiagnostics = async (signal?: AbortSignal) => {
+    if (!pond || signal?.aborted) return;
     setAiLoading(true);
+    setAiError(null);
     try {
-      const q = new URLSearchParams({
-        ph: String(pond.telemetry.ph ?? 7.2),
-        temperatureC: String(pond.telemetry.temperatureC ?? 28.5),
-        turbidityNtu: String(pond.telemetry.turbidityNtu ?? 12),
-      });
+      const q = new URLSearchParams();
+      if (pond.telemetry.ph != null) q.set('ph', String(pond.telemetry.ph));
+      if (pond.telemetry.temperatureC != null) {
+        q.set('temperatureC', String(pond.telemetry.temperatureC));
+      }
+      if (pond.telemetry.turbidityNtu != null) {
+        q.set('turbidityNtu', String(pond.telemetry.turbidityNtu));
+      }
+      if (pond.telemetry.tdsPpm != null) {
+        q.set('tdsPpm', String(pond.telemetry.tdsPpm));
+      }
       if (pond.telemetry.dissolvedOxygenMgL != null) {
         q.set('doMgL', String(pond.telemetry.dissolvedOxygenMgL));
       }
 
-      const res = await fetch(`/api/ai/recommend/${pond.id}?${q.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setAiMode(data.mode);
-        if (data.forecasts?.length) {
-          setForecasts(data.forecasts);
-        }
-        if (data.recommendations?.length) {
-          setAiRecommendations(data.recommendations);
-        }
+      const qs = q.toString();
+      const res = await fetch(
+        `/api/ai/recommend/${pond.id}${qs ? `?${qs}` : ''}`,
+        { signal }
+      );
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
       }
-    } catch {
-      // safe fallback
+      const data = await res.json();
+      setAiEngine(data.aiEngine ?? null);
+      setAiAnomaly(data.anomaly ?? null);
+      setAiRisk(data.risk ?? null);
+      setAiRecommendations(
+        Array.isArray(data.recommendations) ? data.recommendations : []
+      );
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      setAiError('Gagal memuat analisis anomali & risiko AI.');
     } finally {
-      setAiLoading(false);
+      if (!signal?.aborted) {
+        setAiLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    if (pond) {
-      fetchWaterForecast();
-    }
+    if (!pond) return;
+    const controller = new AbortController();
+    const micro = Promise.resolve().then(() =>
+      fetchWaterDiagnostics(controller.signal)
+    );
+    void micro;
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pond?.id, pond?.telemetry.ph, pond?.telemetry.temperatureC, pond?.status]);
+  }, [
+    pond?.id,
+    pond?.telemetry.recordedAt,
+    pond?.telemetry.ph,
+    pond?.telemetry.temperatureC,
+    pond?.telemetry.turbidityNtu,
+    pond?.telemetry.tdsPpm,
+    pond?.status,
+  ]);
 
   if (!pond) {
     return (
@@ -393,116 +425,39 @@ function PondDetailContent() {
         </div>
       </div>
 
-      {/* AI Water Forecaster & DSS Diagnostic Section */}
-      <div id="ai-recommendation-section" className="px-4 mt-4 space-y-2.5">
-        <div className="bg-gradient-to-br from-white to-[#f0f8ff] border border-[#b8ddf2] rounded-[10px] p-3.5 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <div className="size-6 rounded-md bg-[#00629b] text-white flex items-center justify-center">
-                <Sparkles className="size-3.5" />
-              </div>
-              <div>
-                <h3 className="text-[13px] font-bold text-[#173251]">
-                  Analisis &amp; Prediksi Kualitas Air (Model A/B/C)
-                </h3>
-                <p className="text-[9px] text-[#8192a5]">
-                  Ensemble ML Horizon 30m, 60m, 120m + DSS Air
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1">
-              <span
-                className={`text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${
-                  aiMode === 'LIVE_FASTAPI'
-                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                    : 'bg-amber-100 text-amber-800 border border-amber-300'
-                }`}
-              >
-                <Cpu className="size-3" />
-                {aiMode === 'LIVE_FASTAPI' ? 'LIVE FastAPI' : 'Fallback'}
-              </span>
+      {/* AI Water Anomaly & Risk Diagnostics Section */}
+      <div id="ai-recommendation-section" className="px-4 mt-4">
+        <WaterAiDiagnosticsCard
+          loading={aiLoading}
+          error={aiError}
+          aiEngine={aiEngine}
+          anomaly={aiAnomaly}
+          risk={aiRisk}
+          recommendations={aiRecommendations}
+          onRefresh={() => fetchWaterDiagnostics()}
+          variant="mobile"
+          isSeededDemo={isSeededDemoAccount(currentUser)}
+          liveReadings={pond.sensor?.readings ?? []}
+          pondId={pond.id}
+          pondName={pond.name}
+          footerAction={
+            isCritical || isWarning ? (
               <button
                 type="button"
-                onClick={fetchWaterForecast}
-                disabled={aiLoading}
-                className="p-1 rounded-md text-[#00629b] hover:bg-[#e2f3fc] transition disabled:opacity-50"
-                title="Perbarui Prediksi AI"
+                onClick={handleResolveAlert}
+                disabled={isResolving}
+                className="w-full bg-[#00629b] hover:bg-[#005180] text-white font-bold text-[11px] py-2 rounded-[6px] transition active:scale-[0.99] flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
               >
-                <RefreshCw className={`size-3.5 ${aiLoading ? 'animate-spin' : ''}`} />
-              </button>
-            </div>
-          </div>
-
-          {/* Forecast Table 30m / 60m / 120m */}
-          <div className="bg-white border border-[#e7eff4] rounded-[8px] p-2 space-y-1.5">
-            <div className="flex items-center justify-between text-[9px] font-bold text-[#8192a5] border-b border-slate-100 pb-1 px-1">
-              <span>Horizon Prediksi</span>
-              <span>pH Air</span>
-              <span>Suhu (°C)</span>
-              <span>Kekeruhan</span>
-            </div>
-            {forecasts.map((fc) => (
-              <div
-                key={fc.horizon_minutes}
-                className="flex items-center justify-between text-[10px] px-1 py-0.5"
-              >
-                <span className="font-bold text-[#00629b] flex items-center gap-1">
-                  <Clock className="size-3" /> +{fc.horizon_minutes} Menit
+                <Sparkles className="size-3.5" />
+                <span>
+                  {isResolving
+                    ? 'Memulihkan Status...'
+                    : 'Tandai Penanganan Kolam'}
                 </span>
-                <span className="font-semibold text-[#173251]">{fc.ph.toFixed(2)}</span>
-                <span className="font-semibold text-[#173251]">{fc.temperature_c.toFixed(1)}°C</span>
-                <span className="font-semibold text-[#173251]">{fc.turbidity_ntu.toFixed(1)} NTU</span>
-              </div>
-            ))}
-          </div>
-
-          {/* DSS Recommendations */}
-          <div className="space-y-1.5">
-            <span className="text-[10px] font-bold text-[#173251] block">
-              Rekomendasi Tindakan AI:
-            </span>
-            {aiRecommendations.length > 0 ? (
-              aiRecommendations.map((rec, i) => (
-                <div
-                  key={i}
-                  className={`p-2 rounded-[6px] text-[10px] border flex items-start gap-1.5 ${
-                    rec.severity === 'Kritis'
-                      ? 'bg-rose-50 border-rose-200 text-rose-900'
-                      : rec.severity === 'Perhatian'
-                      ? 'bg-amber-50 border-amber-200 text-amber-900'
-                      : 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                  }`}
-                >
-                  <span className="font-bold shrink-0">✓</span>
-                  <div>
-                    <span className="font-bold">{rec.title}: </span>
-                    <span>{rec.action}</span>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <p className="text-[9.5px] text-[#8192a5]">
-                Parameter pH, Suhu, dan Kekeruhan diproyeksikan dalam rentang aman.
-              </p>
-            )}
-          </div>
-
-          {/* Action button if critical or warning */}
-          {(isCritical || isWarning) && (
-            <button
-              type="button"
-              onClick={handleResolveAlert}
-              disabled={isResolving}
-              className="w-full bg-[#00629b] hover:bg-[#005180] text-white font-bold text-[11px] py-2 rounded-[6px] transition active:scale-[0.99] flex items-center justify-center gap-1.5 shadow-sm"
-            >
-              <Sparkles className="size-3.5" />
-              <span>
-                {isResolving ? 'Memulihkan Aerasi...' : 'Terapkan Rekomendasi & Pulihkan DO'}
-              </span>
-            </button>
-          )}
-        </div>
+              </button>
+            ) : undefined
+          }
+        />
       </div>
 
       {/* Perangkat Terhubung */}

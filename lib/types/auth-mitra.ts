@@ -19,6 +19,7 @@ export interface User {
   partnerTokenVerified?: boolean;
   onboardingCompleted?: boolean;
   serverAccount?: boolean;
+  isSeededAccount?: boolean;
 }
 
 export interface RegisterDraft {

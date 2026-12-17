@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { getDb } from '@/lib/server/db';
 import { verifyPassword } from '@/lib/server/password';
 import { createSession, getAvatarInitials, VALID_ROLES } from '@/lib/server/session';
+import { isSeededDemoAccount } from '@/lib/seededAccount';
 import type { Role } from '@/lib/types';
 
 export async function POST(req: NextRequest) {
@@ -65,6 +66,10 @@ export async function POST(req: NextRequest) {
         partnerTokenVerified: Boolean(row.partner_token_verified),
         onboardingCompleted: Boolean(row.onboarding_completed),
         serverAccount: true,
+        isSeededAccount: isSeededDemoAccount({
+          id: String(row.id),
+          email: String(row.email),
+        }),
       },
     });
   } catch (error) {
