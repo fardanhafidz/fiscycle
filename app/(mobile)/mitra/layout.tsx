@@ -13,6 +13,10 @@ export default function MitraLayout({
   const pathname = usePathname();
   const router = useRouter();
   const isOnboarding = pathname.startsWith('/mitra/onboarding');
+  const isRootTab =
+    pathname === '/mitra/dashboard' ||
+    pathname === '/mitra' ||
+    pathname === '/mitra/ponds';
 
   useEffect(() => {
     if (pathname === '/mitra') {
@@ -25,13 +29,13 @@ export default function MitraLayout({
       <div className="min-h-screen bg-[#f1f5f9] flex justify-center">
         <div
           className={`w-full max-w-[390px] bg-[#f8fafc] min-h-screen flex flex-col relative shadow-[0px_4px_16px_0px_rgba(15,23,42,0.05)] border-x border-[#e2e8f0] ${
-            isOnboarding ? '' : 'pb-[72px]'
+            isRootTab ? 'pb-[64px]' : ''
           }`}
         >
           <main className="flex-1 flex flex-col">
             <Suspense fallback={null}>{children}</Suspense>
           </main>
-          {!isOnboarding && (
+          {isRootTab && (
             <Suspense fallback={null}>
               <MitraBottomNavbar />
             </Suspense>

@@ -14,11 +14,6 @@ import { getPoolById } from '@/lib/server/pools/registry';
 import { getPoolTelemetry } from '@/lib/server/pools/service';
 import type { NormalizedReading } from '@/lib/types/pools';
 
-const WATER_V3_URL = (process.env.FISCYCLE_WATER_V3_URL || '').replace(/\/+$/, '');
-const WATER_V3_TOKEN =
-  process.env.FISCYCLE_WATER_V3_TOKEN || process.env.FISCYCLE_AI_TOKEN || '';
-const WATER_V3_POOL_ID = process.env.FISCYCLE_WATER_V3_POOL_ID || 'catfish_control';
-
 async function logAiInference(
   domain: string,
   mode: string,
@@ -121,32 +116,37 @@ export async function GET(
     });
   }
 
+  const waterV3Url = (process.env.FISCYCLE_WATER_V3_URL || '').replace(/\/+$/, '');
+  const waterV3Token =
+    process.env.FISCYCLE_WATER_V3_TOKEN || process.env.FISCYCLE_AI_TOKEN || '';
+  const waterV3PoolId = process.env.FISCYCLE_WATER_V3_POOL_ID || 'catfish_control';
+
   const thresholds = resolveWaterThresholds(poolRow);
   const latestForParse = readings[readings.length - 1] ?? null;
   const upstreamPayload = buildWaterV3Payload(
     readings,
-    WATER_V3_POOL_ID,
+    waterV3PoolId,
     'shadow',
     nowMs
   );
 
   let analysis: WaterAiAnalysisResult | null = null;
 
-  if (WATER_V3_URL && upstreamPayload.readings.length > 0) {
+  if (waterV3Url && upstreamPayload.readings.length > 0) {
     try {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       };
-      if (WATER_V3_TOKEN) {
-        headers.Authorization = `Bearer ${WATER_V3_TOKEN}`;
+      if (waterV3Token) {
+        headers.Authorization = `Bearer ${waterV3Token}`;
       }
 
-      const upstreamRes = await fetch(`${WATER_V3_URL}/predict/all?view=grouped`, {
+      const upstreamRes = await fetch(`${waterV3Url}/predict/all?view=grouped`, {
         method: 'POST',
         headers,
         body: JSON.stringify(upstreamPayload),
-        signal: AbortSignal.timeout(2500),
+        signal: AbortSignal.timeout(8000),
       });
 
       if (upstreamRes.ok) {
@@ -179,6 +179,7 @@ export async function GET(
     status: pond.status,
     telemetry,
     anomaly: analysis.anomaly,
+    forecast: analysis.forecast,
     risk: analysis.risk,
     recommendations,
   };

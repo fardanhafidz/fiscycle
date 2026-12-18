@@ -1,6 +1,6 @@
 /**
  * Seeder idempotent terpadu untuk Neon PostgreSQL.
- * Mengisi 4 akun (1 per role), 1 tambak utama, 9 kolam IoT real (Supabase/Firebase),
+ * Mengisi 4 akun (1 per role), 1 tambak utama, 1 kolam IoT real (Kolam B40 1 - Supabase) untuk mode demo,
  * perangkat IoT, tugas harian, batch BSF, dompet poin, setoran limbah, katalog retail,
  * pesanan B2B/B2C, penawaran alokasi, prospek CRM, dan tiket eskalasi.
  *
@@ -56,8 +56,6 @@ function addDaysIso(days) {
 
 const SUPABASE_URL = 'https://yxnqqcnqibxncezhrbnl.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_QWmfgE6fx333FuSobZLmcw_r-JlIwlm';
-const FIREBASE_TRUBUS_URL = 'https://monitoring-aquaculture-default-rtdb.firebaseio.com';
-const FIREBASE_PONOROGO_URL = 'https://ponorogo-aquaculture-default-rtdb.asia-southeast1.firebasedatabase.app';
 
 const DEFAULT_PASSWORD = process.env.FISCYCLE_SEED_PASSWORD || 'fiscycle123';
 const MITRA_USER_ID = process.env.FISCYCLE_DEMO_USER_ID || '00000000-0000-4000-8000-000000000001';
@@ -132,252 +130,20 @@ const SEED_POOLS = [
     stockedDate: addDaysIso(-62),
     initialPopulation: 5500,
     cycleDay: 62,
-    cycleStage: 'Pertumbuhan',
+    cycleStage: 'Siap Panen',
     imageUrl: '/images/pond-1.jpg',
     estimatedBiomassKg: 440,
     avgWeightG: 145,
     targetSizeRangeG: '125-170g/ekor',
     survivalRatePct: 92.4,
-    harvestWindowStart: addDaysIso(12),
-    harvestWindowEnd: addDaysIso(16),
-    readinessStatus: 'Mendekati Panen',
-    aiConfidencePct: 92,
+    harvestWindowStart: addDaysIso(2),
+    harvestWindowEnd: addDaysIso(6),
+    readinessStatus: 'Siap Panen',
+    aiConfidencePct: 94,
     dailyFeedTargetKg: 15.0,
     realizedFeedTodayKg: 10.0,
     bsfMaggotSharePct: 35,
     nextFeedTime: '16:30 WIB',
-  },
-  {
-    name: 'Kolam B40 2',
-    locationGroup: 'b40',
-    sourceType: 'supabase',
-    endpointUrl: SUPABASE_URL,
-    targetResource: 'control_pool',
-    sourcePoolId: 'catfish_control',
-    authToken: SUPABASE_KEY,
-    species: 'Lele',
-    areaM2: 320,
-    depthM: 1.4,
-    stockedDate: addDaysIso(-55),
-    initialPopulation: 5000,
-    cycleDay: 55,
-    cycleStage: 'Pertumbuhan',
-    imageUrl: '/images/pond-2.jpg',
-    estimatedBiomassKg: 380,
-    avgWeightG: 120,
-    targetSizeRangeG: '125-170g/ekor',
-    survivalRatePct: 90.8,
-    harvestWindowStart: addDaysIso(18),
-    harvestWindowEnd: addDaysIso(22),
-    readinessStatus: 'Belum Siap',
-    aiConfidencePct: 89,
-    dailyFeedTargetKg: 13.5,
-    realizedFeedTodayKg: 8.5,
-    bsfMaggotSharePct: 25,
-    nextFeedTime: '16:30 WIB',
-  },
-  {
-    name: 'Trubus Jaya 1',
-    locationGroup: 'trubus',
-    sourceType: 'firebase',
-    endpointUrl: FIREBASE_TRUBUS_URL,
-    targetResource: 'smart_aquaculture/kolam_01',
-    sourcePoolId: null,
-    authToken: null,
-    species: 'Nila',
-    areaM2: 450,
-    depthM: 1.6,
-    stockedDate: addDaysIso(-88),
-    initialPopulation: 4800,
-    cycleDay: 88,
-    cycleStage: 'Siap Panen',
-    imageUrl: '/images/pond-4.jpg',
-    estimatedBiomassKg: 580,
-    avgWeightG: 345,
-    targetSizeRangeG: '300-400g/ekor',
-    survivalRatePct: 93.2,
-    harvestWindowStart: addDaysIso(1),
-    harvestWindowEnd: addDaysIso(4),
-    readinessStatus: 'Siap Panen',
-    aiConfidencePct: 96,
-    dailyFeedTargetKg: 18.0,
-    realizedFeedTodayKg: 14.0,
-    bsfMaggotSharePct: 38,
-    nextFeedTime: '17:00 WIB',
-  },
-  {
-    name: 'Trubus Jaya 2',
-    locationGroup: 'trubus',
-    sourceType: 'firebase',
-    endpointUrl: FIREBASE_TRUBUS_URL,
-    targetResource: 'smart_aquaculture/kolam_02',
-    sourcePoolId: null,
-    authToken: null,
-    species: 'Nila',
-    areaM2: 400,
-    depthM: 1.5,
-    stockedDate: addDaysIso(-74),
-    initialPopulation: 4200,
-    cycleDay: 74,
-    cycleStage: 'Menjelang Panen',
-    imageUrl: '/images/pond-3.jpg',
-    estimatedBiomassKg: 490,
-    avgWeightG: 295,
-    targetSizeRangeG: '250-350g/ekor',
-    survivalRatePct: 91.5,
-    harvestWindowStart: addDaysIso(6),
-    harvestWindowEnd: addDaysIso(10),
-    readinessStatus: 'Mendekati Panen',
-    aiConfidencePct: 94,
-    dailyFeedTargetKg: 16.0,
-    realizedFeedTodayKg: 11.5,
-    bsfMaggotSharePct: 32,
-    nextFeedTime: '16:30 WIB',
-  },
-  {
-    name: 'Trubus Jaya 3',
-    locationGroup: 'trubus',
-    sourceType: 'firebase',
-    endpointUrl: FIREBASE_TRUBUS_URL,
-    targetResource: 'smart_aquaculture/kolam_03',
-    sourcePoolId: null,
-    authToken: null,
-    species: 'Bandeng',
-    areaM2: 500,
-    depthM: 1.6,
-    stockedDate: addDaysIso(-92),
-    initialPopulation: 3500,
-    cycleDay: 92,
-    cycleStage: 'Siap Panen',
-    imageUrl: '/images/pond-5.jpg',
-    estimatedBiomassKg: 620,
-    avgWeightG: 460,
-    targetSizeRangeG: '400-600g/ekor',
-    survivalRatePct: 91.0,
-    harvestWindowStart: addDaysIso(2),
-    harvestWindowEnd: addDaysIso(5),
-    readinessStatus: 'Siap Panen',
-    aiConfidencePct: 95,
-    dailyFeedTargetKg: 17.0,
-    realizedFeedTodayKg: 12.0,
-    bsfMaggotSharePct: 28,
-    nextFeedTime: '17:00 WIB',
-  },
-  {
-    name: 'Ponorogo 1',
-    locationGroup: 'ponorogo',
-    sourceType: 'firebase',
-    endpointUrl: FIREBASE_PONOROGO_URL,
-    targetResource: 'smart_aquaculture/ponorogo_01',
-    sourcePoolId: null,
-    authToken: null,
-    species: 'Nila',
-    areaM2: 420,
-    depthM: 1.5,
-    stockedDate: addDaysIso(-84),
-    initialPopulation: 4600,
-    cycleDay: 84,
-    cycleStage: 'Siap Panen',
-    imageUrl: '/images/pond-4.jpg',
-    estimatedBiomassKg: 540,
-    avgWeightG: 340,
-    targetSizeRangeG: '300-400g/ekor',
-    survivalRatePct: 92.8,
-    harvestWindowStart: addDaysIso(2),
-    harvestWindowEnd: addDaysIso(6),
-    readinessStatus: 'Siap Panen',
-    aiConfidencePct: 95,
-    dailyFeedTargetKg: 16.5,
-    realizedFeedTodayKg: 13.0,
-    bsfMaggotSharePct: 35,
-    nextFeedTime: '16:45 WIB',
-  },
-  {
-    name: 'Ponorogo 2',
-    locationGroup: 'ponorogo',
-    sourceType: 'firebase',
-    endpointUrl: FIREBASE_PONOROGO_URL,
-    targetResource: 'smart_aquaculture/ponorogo_02',
-    sourcePoolId: null,
-    authToken: null,
-    species: 'Nila',
-    areaM2: 380,
-    depthM: 1.5,
-    stockedDate: addDaysIso(-42),
-    initialPopulation: 4000,
-    cycleDay: 42,
-    cycleStage: 'Pertumbuhan',
-    imageUrl: '/images/pond-6.jpg',
-    estimatedBiomassKg: 280,
-    avgWeightG: 165,
-    targetSizeRangeG: '200-300g/ekor',
-    survivalRatePct: 94.0,
-    harvestWindowStart: addDaysIso(28),
-    harvestWindowEnd: addDaysIso(34),
-    readinessStatus: 'Belum Siap',
-    aiConfidencePct: 88,
-    dailyFeedTargetKg: 11.0,
-    realizedFeedTodayKg: 7.5,
-    bsfMaggotSharePct: 30,
-    nextFeedTime: '16:30 WIB',
-  },
-  {
-    name: 'Kolam Ponorogo 3',
-    locationGroup: 'ponorogo',
-    sourceType: 'supabase',
-    endpointUrl: SUPABASE_URL,
-    targetResource: 'ponorogo_3',
-    sourcePoolId: 'ponorogo_3',
-    authToken: SUPABASE_KEY,
-    species: 'Lele',
-    areaM2: 300,
-    depthM: 1.4,
-    stockedDate: addDaysIso(-26),
-    initialPopulation: 4500,
-    cycleDay: 26,
-    cycleStage: 'Tebar Benih',
-    imageUrl: '/images/pond-1.jpg',
-    estimatedBiomassKg: 165,
-    avgWeightG: 65,
-    targetSizeRangeG: '100-125g/ekor',
-    survivalRatePct: 95.1,
-    harvestWindowStart: addDaysIso(35),
-    harvestWindowEnd: addDaysIso(40),
-    readinessStatus: 'Belum Siap',
-    aiConfidencePct: 86,
-    dailyFeedTargetKg: 8.5,
-    realizedFeedTodayKg: 5.5,
-    bsfMaggotSharePct: 20,
-    nextFeedTime: '16:30 WIB',
-  },
-  {
-    name: 'Kolam Ponorogo 4',
-    locationGroup: 'ponorogo',
-    sourceType: 'supabase',
-    endpointUrl: SUPABASE_URL,
-    targetResource: 'ponorogo_4',
-    sourcePoolId: 'ponorogo_4',
-    authToken: SUPABASE_KEY,
-    species: 'Bandeng',
-    areaM2: 460,
-    depthM: 1.6,
-    stockedDate: addDaysIso(-68),
-    initialPopulation: 3200,
-    cycleDay: 68,
-    cycleStage: 'Menjelang Panen',
-    imageUrl: '/images/pond-3.jpg',
-    estimatedBiomassKg: 430,
-    avgWeightG: 360,
-    targetSizeRangeG: '300-400g/ekor',
-    survivalRatePct: 91.8,
-    harvestWindowStart: addDaysIso(8),
-    harvestWindowEnd: addDaysIso(12),
-    readinessStatus: 'Mendekati Panen',
-    aiConfidencePct: 91,
-    dailyFeedTargetKg: 14.0,
-    realizedFeedTodayKg: 10.0,
-    bsfMaggotSharePct: 30,
-    nextFeedTime: '17:00 WIB',
   },
 ];
 
@@ -491,7 +257,7 @@ async function main() {
       total_area_m2 = EXCLUDED.total_area_m2
   `;
 
-  // 3. Seed 9 Real IoT Pools + Cultivation Metadata
+  // 3. Seed 1 Real IoT Pool (Kolam B40 1) + Cultivation Metadata
   const poolIdByName = new Map();
   for (const pool of SEED_POOLS) {
     const [row] = await sql`
@@ -555,10 +321,13 @@ async function main() {
     poolIdByName.set(pool.name, row.id);
   }
 
-  const trubus1Id = poolIdByName.get('Trubus Jaya 1');
-  const trubus2Id = poolIdByName.get('Trubus Jaya 2');
   const b401Id = poolIdByName.get('Kolam B40 1');
-  const ponorogo1Id = poolIdByName.get('Ponorogo 1');
+  // Pastikan akun mitra demo hanya memiliki 1 kolam (Kolam B40 1) walau tanpa --wipe
+  await sql`
+    DELETE FROM pools
+    WHERE user_id = ${MITRA_USER_ID}
+      AND id <> ${b401Id}
+  `;
 
   // 4. Seed IoT Devices (1 node multi-parameter + gateway per pool)
   let devIdx = 1;
@@ -579,19 +348,28 @@ async function main() {
     VALUES ('DEV-GW-01', ${FARM_ID}, ${b401Id}, 'Semua Kolam', 'Gateway LoRa Tambak Makmur', 'Gateway LoRa', 'Online', 98)
     ON CONFLICT (id) DO UPDATE SET pond_id = EXCLUDED.pond_id, status = 'Online'
   `;
+  await sql`
+    DELETE FROM iot_devices
+    WHERE farm_id = ${FARM_ID}
+      AND id NOT IN ('DEV-NODE-01', 'DEV-GW-01')
+  `;
 
   // 5. Seed Farm Tasks
   const tasks = [
     { id: 'TSK-01', pondId: b401Id, title: 'Cek sensor kekeruhan & pH Kolam B40 1', scheduledTime: '08:00 WIB', category: 'Kualitas Air', completed: false },
-    { id: 'TSK-02', pondId: trubus1Id, title: 'Persiapan panen parsial Trubus Jaya 1 (580 kg Nila)', scheduledTime: '10:30 WIB', category: 'Panen', completed: false },
-    { id: 'TSK-03', pondId: trubus2Id, title: 'Tebar pakan sore campuran pelet + maggot BSF', scheduledTime: '16:30 WIB', category: 'Pakan', completed: false },
-    { id: 'TSK-04', pondId: ponorogo1Id, title: 'Panen & sortir maggot Batch BSF-04', scheduledTime: '14:00 WIB', category: 'BSF', completed: true },
+    { id: 'TSK-02', pondId: b401Id, title: 'Persiapan panen parsial Kolam B40 1 (440 kg Lele)', scheduledTime: '10:30 WIB', category: 'Panen', completed: false },
+    { id: 'TSK-03', pondId: b401Id, title: 'Tebar pakan sore campuran pelet + maggot BSF (Kolam B40 1)', scheduledTime: '16:30 WIB', category: 'Pakan', completed: false },
+    { id: 'TSK-04', pondId: b401Id, title: 'Panen & sortir maggot Batch BSF-04', scheduledTime: '14:00 WIB', category: 'BSF', completed: true },
   ];
   for (const t of tasks) {
     await sql`
       INSERT INTO farm_tasks (id, farm_id, pond_id, title, scheduled_time, category, completed)
       VALUES (${t.id}, ${FARM_ID}, ${t.pondId}, ${t.title}, ${t.scheduledTime}, ${t.category}, ${t.completed})
-      ON CONFLICT (id) DO NOTHING
+      ON CONFLICT (id) DO UPDATE SET
+        pond_id        = EXCLUDED.pond_id,
+        title          = EXCLUDED.title,
+        scheduled_time = EXCLUDED.scheduled_time,
+        category       = EXCLUDED.category
     `;
   }
 
@@ -671,24 +449,26 @@ async function main() {
 
   // 9. Seed Retail Catalog
   const products = [
-    { id: 'PRD-01', pondId: trubus1Id, name: 'Ikan Nila Segar Sirkular (Isi 3-4 Ekor)', species: 'Nila', farmName: 'Tambak Makmur · Lamongan', dist: 14.2, price: 34000, grade: '300-400g/ekor', stock: 120, label: 'Panen Pagi Ini · Bebas Bau Tanah', img: '/images/pond-4.jpg' },
-    { id: 'PRD-02', pondId: poolIdByName.get('Trubus Jaya 3'), name: 'Ikan Bandeng Segar (Isi 2-3 Ekor)', species: 'Bandeng', farmName: 'Tambak Makmur · Lamongan', dist: 14.2, price: 38000, grade: '400-600g/ekor', stock: 80, label: 'Panen Kemarin Sore · Pakan Sirkular', img: '/images/pond-5.jpg' },
+    { id: 'PRD-01', pondId: b401Id, name: 'Ikan Nila Segar Sirkular (Isi 3-4 Ekor)', species: 'Nila', farmName: 'Tambak Makmur · Lamongan', dist: 14.2, price: 34000, grade: '300-400g/ekor', stock: 120, label: 'Panen Pagi Ini · Bebas Bau Tanah', img: '/images/pond-4.jpg' },
+    { id: 'PRD-02', pondId: b401Id, name: 'Ikan Bandeng Segar (Isi 2-3 Ekor)', species: 'Bandeng', farmName: 'Tambak Makmur · Lamongan', dist: 14.2, price: 38000, grade: '400-600g/ekor', stock: 80, label: 'Panen Kemarin Sore · Pakan Sirkular', img: '/images/pond-5.jpg' },
     { id: 'PRD-03', pondId: b401Id, name: 'Ikan Lele Segar Organik (Isi 6-8 Ekor)', species: 'Lele', farmName: 'Tambak Makmur · Lamongan', dist: 14.2, price: 24000, grade: '125-170g/ekor', stock: 150, label: 'Panen Pagi Ini · Nutrisi Maggot BSF', img: '/images/pond-1.jpg' },
-    { id: 'PRD-04', pondId: ponorogo1Id, name: 'Ikan Nila Merah Fillet-Ready', species: 'Nila', farmName: 'Tambak Makmur · Ponorogo', dist: 24.5, price: 36000, grade: '300-400g/ekor', stock: 95, label: 'Panen Pagi Ini · Terpantau Sensor IoT', img: '/images/pond-3.jpg' },
+    { id: 'PRD-04', pondId: b401Id, name: 'Ikan Nila Merah Fillet-Ready', species: 'Nila', farmName: 'Tambak Makmur · Lamongan', dist: 14.2, price: 36000, grade: '300-400g/ekor', stock: 95, label: 'Panen Pagi Ini · Terpantau Sensor IoT', img: '/images/pond-3.jpg' },
   ];
   for (const pr of products) {
     await sql`
       INSERT INTO retail_products (id, farm_id, pond_id, name, species, farm_name, distance_km, price_per_kg_idr, size_grade_label, stock_available_kg, harvested_label, image_url)
       VALUES (${pr.id}, ${FARM_ID}, ${pr.pondId}, ${pr.name}, ${pr.species}, ${pr.farmName}, ${pr.dist}, ${pr.price}, ${pr.grade}, ${pr.stock}, ${pr.label}, ${pr.img})
-      ON CONFLICT (id) DO NOTHING
+      ON CONFLICT (id) DO UPDATE SET
+        pond_id   = EXCLUDED.pond_id,
+        farm_name = EXCLUDED.farm_name
     `;
   }
 
   // 10. Seed Orders & Supply Allocation Offers
   const orders = [
     { id: 'ORD-0244', buyerId: B2B_USER_ID, name: 'ABC Restaurant', ch: 'b2b', species: 'Nila', grade: '300-400g/ekor', qty: 400, price: 32000, freq: 'Sekali', fulf: 'Antar Kurir Fiscycle', delDate: addDaysIso(4), addr: 'Jl. Raya Darmo No. 88, Surabaya', sub: 12800000, ship: 250000, pts: 0, disc: 0, total: 13050000, status: 'Menunggu Alokasi' },
-    { id: 'ORD-0242', buyerId: B2B_USER_ID, name: 'ABC Restaurant', ch: 'b2b', species: 'Nila', grade: '300-400g/ekor', qty: 300, price: 32000, freq: 'Mingguan', fulf: 'Antar Kurir Fiscycle', delDate: addDaysIso(3), addr: 'Jl. Raya Darmo No. 88, Surabaya', sub: 9600000, ship: 250000, pts: 0, disc: 0, total: 9850000, status: 'Menunggu Panen' },
-    { id: 'ORD-0241', buyerId: B2B_USER_ID, name: 'ABC Restaurant', ch: 'b2b', species: 'Bandeng', grade: '400-600g/ekor', qty: 250, price: 35000, freq: 'Dua Mingguan', fulf: 'Antar Kurir Fiscycle', delDate: addDaysIso(2), addr: 'Jl. Raya Darmo No. 88, Surabaya', sub: 8750000, ship: 250000, pts: 0, disc: 0, total: 9000000, status: 'Dialokasikan' },
+    { id: 'ORD-0242', buyerId: B2B_USER_ID, name: 'ABC Restaurant', ch: 'b2b', species: 'Lele', grade: '125-170g/ekor', qty: 180, price: 24000, freq: 'Mingguan', fulf: 'Antar Kurir Fiscycle', delDate: addDaysIso(3), addr: 'Jl. Raya Darmo No. 88, Surabaya', sub: 4320000, ship: 250000, pts: 0, disc: 0, total: 4570000, status: 'Menunggu Panen' },
+    { id: 'ORD-0241', buyerId: B2B_USER_ID, name: 'ABC Restaurant', ch: 'b2b', species: 'Lele', grade: '125-170g/ekor', qty: 120, price: 24000, freq: 'Dua Mingguan', fulf: 'Antar Kurir Fiscycle', delDate: addDaysIso(2), addr: 'Jl. Raya Darmo No. 88, Surabaya', sub: 2880000, ship: 250000, pts: 0, disc: 0, total: 3130000, status: 'Dialokasikan' },
     { id: 'ORD-0239', buyerId: B2C_USER_ID, name: 'Ibu Sari Wulandari', ch: 'b2c', species: 'Nila', grade: '300-400g/ekor', qty: 3, price: 34000, freq: 'Sekali', fulf: 'Antar + Jemput Sampah', delDate: addDaysIso(-2), addr: 'Jl. Manyar Kertoarjo No. 21, Surabaya', sub: 102000, ship: 10000, pts: 0, disc: 0, total: 112000, status: 'Selesai' },
   ];
   for (const o of orders) {
@@ -714,9 +494,16 @@ async function main() {
       target_harvest_date, ai_match_score_pct, status
     )
     VALUES
-      ('ALC-0031', 'ORD-0241', 'ABC Restaurant', 'Surabaya', 'Bandeng', '400-600g/ekor', 250, 35000, 8750000, ${FARM_ID}, ${poolIdByName.get('Trubus Jaya 3')}, 'Trubus Jaya 3', ${addDaysIso(2)}, 96, 'Ditawarkan'),
-      ('ALC-0030', 'ORD-0242', 'ABC Restaurant', 'Surabaya', 'Nila', '300-400g/ekor', 300, 32000, 9600000, ${FARM_ID}, ${trubus1Id}, 'Trubus Jaya 1', ${addDaysIso(3)}, 94, 'Diterima')
-    ON CONFLICT (id) DO NOTHING
+      ('ALC-0031', 'ORD-0241', 'ABC Restaurant', 'Surabaya', 'Lele', '125-170g/ekor', 120, 24000, 2880000, ${FARM_ID}, ${b401Id}, 'Kolam B40 1', ${addDaysIso(2)}, 96, 'Ditawarkan'),
+      ('ALC-0030', 'ORD-0242', 'ABC Restaurant', 'Surabaya', 'Lele', '125-170g/ekor', 180, 24000, 4320000, ${FARM_ID}, ${b401Id}, 'Kolam B40 1', ${addDaysIso(3)}, 94, 'Diterima')
+    ON CONFLICT (id) DO UPDATE SET
+      pond_id              = EXCLUDED.pond_id,
+      pond_name            = EXCLUDED.pond_name,
+      species              = EXCLUDED.species,
+      size_grade_label     = EXCLUDED.size_grade_label,
+      allocated_kg         = EXCLUDED.allocated_kg,
+      price_per_kg_idr     = EXCLUDED.price_per_kg_idr,
+      estimated_payout_idr = EXCLUDED.estimated_payout_idr
   `;
 
   // 11. Seed Admin CRM Leads
@@ -752,19 +539,19 @@ async function main() {
       prio: 'Tinggi',
       status: 'Terbuka',
       parties: 'ABC Restaurant (B2B) · Tambak Makmur (Mitra)',
-      loc: 'Trubus Jaya 1 • Lamongan',
-      desc: 'Timbangan penerimaan dapur mencatat selisih susut air es sebesar 4,2 kg dari surat jalan 300 kg. Menunggu konfirmasi penyesuaian invoice atau kredit poin.',
+      loc: 'Kolam B40 1 • Lamongan',
+      desc: 'Timbangan penerimaan dapur mencatat selisih susut air es sebesar 4,2 kg dari surat jalan 180 kg. Menunggu konfirmasi penyesuaian invoice atau kredit poin.',
       sla: 'SLA 45 menit tersisa',
     },
     {
       id: 'ESC-410',
       orderId: 'ORD-0241',
-      title: 'Sortir Grade Bandeng Kolam Ponorogo',
+      title: 'Sortir Grade Lele Kolam B40 1',
       cat: 'Kualitas / Ukuran',
       prio: 'Sedang',
       status: 'Dalam Investigasi',
       parties: 'ABC Restaurant (B2B) · Tambak Makmur (Mitra)',
-      loc: 'Trubus Jaya 3 • Lamongan',
+      loc: 'Kolam B40 1 • Lamongan',
       desc: 'Pembeli meminta verifikasi foto ukuran rata-rata ikan sebelum armada dingin berangkat.',
       sla: 'SLA 2 jam tersisa',
     },
@@ -775,7 +562,8 @@ async function main() {
         id, order_id, title, category, priority, status, parties, farm_location, description, sla_deadline
       )
       VALUES (${tk.id}, ${tk.orderId}, ${tk.title}, ${tk.cat}, ${tk.prio}, ${tk.status}, ${tk.parties}, ${tk.loc}, ${tk.desc}, ${tk.sla})
-      ON CONFLICT (id) DO NOTHING
+      ON CONFLICT (id) DO UPDATE SET
+        farm_location = EXCLUDED.farm_location
     `;
   }
 

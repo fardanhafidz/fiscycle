@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Waves, RefreshCw } from 'lucide-react';
+import { Home, Droplet } from 'lucide-react';
 
 interface NavItem {
   label: string;
@@ -29,26 +29,23 @@ const NAV_ITEMS: NavItem[] = [
   {
     label: 'Kolam',
     href: '/mitra/ponds',
-    icon: Waves,
+    icon: Droplet,
     matcher: (path) =>
       path.startsWith('/mitra/ponds') ||
       path.startsWith('/mitra/farms') ||
       path.startsWith('/mitra/cycles') ||
-      path.startsWith('/mitra/production') ||
-      path.startsWith('/mitra/feed'),
-  },
-  {
-    label: 'Sirkular',
-    href: '/mitra/bsf',
-    icon: RefreshCw,
-    matcher: (path) => path.startsWith('/mitra/bsf'),
+      path.startsWith('/mitra/production'),
   },
 ];
 
 export function MitraBottomNavbar() {
   const pathname = usePathname();
+  const isRootTab =
+    pathname === '/mitra/dashboard' ||
+    pathname === '/mitra' ||
+    pathname === '/mitra/ponds';
 
-  if (pathname.startsWith('/mitra/onboarding')) {
+  if (!isRootTab) {
     return null;
   }
 
@@ -57,7 +54,7 @@ export function MitraBottomNavbar() {
       aria-label="Navigasi utama"
       className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 select-none bg-white border-t border-[#e2e8f0] h-[64px]"
     >
-      <div className="grid grid-cols-3 h-full">
+      <div className="grid grid-cols-2 h-full">
         {NAV_ITEMS.map((item) => {
           const isActive = item.matcher(pathname);
           const Icon = item.icon;

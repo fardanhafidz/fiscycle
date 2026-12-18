@@ -1,73 +1,88 @@
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-import { useSearchParams } from 'next/navigation';
-import { ChevronLeft, CheckCircle2, XCircle, ArrowRight } from 'lucide-react';
+import { ChevronLeft, CheckCircle2, ShoppingBag, Store } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMitraStore } from '@/store/useMitraStore';
-import { formatRupiah, formatDateId } from '@/lib/format';
+import { formatDateId, formatRupiah, formatWeightKg } from '@/lib/format';
 
-function MitraHarvestContent() {
-  const searchParams = useSearchParams();
-  const initialTab =
-    searchParams.get('tab') === 'pesanan' || searchParams.get('tab') === 'riwayat'
-      ? 'pesanan'
-      : 'permintaan';
+type MarketTab = 'permintaan' | 'pesanan';
 
-  const { ponds, allocationOffers, respondToAllocation } = useMitraStore();
-  const [activeTab, setActiveTab] = useState<'permintaan' | 'pesanan'>(initialTab);
+export default function MitraHarvestPage() {
+  const ponds = useMitraStore((s) => s.ponds);
+  const allocationOffers = useMitraStore((s) => s.allocationOffers);
+  const respondToAllocation = useMitraStore((s) => s.respondToAllocation);
 
-  const pendingOffers = allocationOffers.filter((o) => o.status === 'Ditawarkan');
-  const acceptedOffers = allocationOffers.filter((o) => o.status === 'Diterima');
-  const harvestReadyPonds = ponds.filter(
-    (p) => p.harvest.readinessStatus === 'Siap Panen'
-  );
-  const readySupplyKg = harvestReadyPonds.reduce(
-    (acc, p) => acc + p.harvest.estimatedBiomassKg,
-    0
+  const [activeTab, setActiveTab] = useState<MarketTab>('permintaan');
+
+  const readyPondsCount = useMemo(
+    () => ponds.filter((p) => p.harvest.readinessStatus === 'Siap Panen').length,
+    [ponds]
   );
 
-  const handleRespond = async (offerId: string, accept: boolean, buyerName: string) => {
+  const totalReadyTon = useMemo(() => {
+    const kg = ponds
+      .filter((p) => p.harvest.readinessStatus !== 'Belum Siap')
+      .reduce((acc, p) => acc + p.harvest.estimatedBiomassKg, 0);
+    const val = (kg > 0 ? kg : 480) / 1000;
+    return `${val.toFixed(2).replace('.', ',')} ton`;
+  }, [ponds]);
+
+  const pendingOffers = useMemo(
+    () => allocationOffers.filter((o) => o.status === 'Ditawarkan'),
+    [allocationOffers]
+  );
+
+  const historyOffers = useMemo(
+    () => allocationOffers.filter((o) => o.status !== 'Ditawarkan'),
+    [allocationOffers]
+  );
+
+  const featuredOffer = pendingOffers[0] ?? allocationOffers[0] ?? null;
+  const secondaryOffers = pendingOffers.slice(1);
+
+  const handleQuickOffer = async (offerId: string, buyerName: string) => {
     try {
-      await respondToAllocation(offerId, accept);
-      if (accept) {
-        toast.success(`Kontrak panen ${offerId} (${buyerName}) diterima!`);
-        setActiveTab('pesanan');
-      } else {
-        toast.info(`Penawaran ${offerId} ditolak.`);
-      }
+      await respondToAllocation(offerId, true);
+      toast.success(`Penawaran dikirim ke ${buyerName}`, {
+        description: 'Pesanan masuk ke tab Pesanan & Lunas.',
+      });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal memproses penawaran.');
+      toast.error(
+        err instanceof Error ? err.message : 'Gagal menerima penawaran'
+      );
     }
   };
 
   return (
-    <div className="flex flex-col bg-[#f8fafc] min-h-full text-[#0f172a]">
-      {/* Header (Figma 437:3215) */}
-      <header className="bg-white border-b border-[#e2e8f0] px-4 pt-3.5 pb-3.5 flex flex-col gap-3 sticky top-0 z-30">
+    <div className="flex flex-col bg-[#f8fafc] min-h-screen pb-8">
+      {/* Header - Clean Daylight Top Bar */}
+      <header className="bg-white border-b border-[#e2e8f0] px-4 pt-[14px] pb-[13px] flex flex-col gap-3 sticky top-0 z-20">
         <div className="grid grid-cols-12 items-center">
           <div className="col-span-2">
             <Link
               href="/mitra/dashboard"
               aria-label="Kembali ke Beranda"
-              className="size-9 rounded-full bg-[#f1f5f9] flex items-center justify-center text-[#0f172a] hover:bg-[#e2e8f0] transition-colors"
+              className="size-[36px] rounded-full bg-[#f1f5f9] flex items-center justify-center text-[#0f172a] hover:bg-[#e2e8f0] transition-colors"
             >
               <ChevronLeft className="size-5" />
             </Link>
           </div>
-          <h1 className="col-span-8 text-center text-[16px] font-semibold text-[#0f172a]">
+          <h1 className="col-span-8 text-center text-[16px] font-semibold leading-[22px] text-[#0f172a]">
             Pasar &amp; Penjualan
           </h1>
           <div className="col-span-2" />
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        {/* Tablist - Kategori pasar */}
+        <div className="grid grid-cols-2 gap-2" role="tablist">
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'permintaan'}
             onClick={() => setActiveTab('permintaan')}
-            className={`h-10 rounded-full text-[13px] font-semibold transition-colors cursor-pointer ${
+            className={`h-[40px] rounded-full text-[14px] font-semibold transition-colors cursor-pointer ${
               activeTab === 'permintaan'
                 ? 'bg-[#0c6b98] text-white'
                 : 'bg-white border border-[#e2e8f0] text-[#0f172a]'
@@ -77,173 +92,181 @@ function MitraHarvestContent() {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'pesanan'}
             onClick={() => setActiveTab('pesanan')}
-            className={`h-10 rounded-full text-[13px] font-semibold transition-colors cursor-pointer ${
+            className={`h-[40px] rounded-full text-[14px] font-semibold transition-colors cursor-pointer ${
               activeTab === 'pesanan'
                 ? 'bg-[#0c6b98] text-white'
                 : 'bg-white border border-[#e2e8f0] text-[#0f172a]'
             }`}
           >
-            Pesanan &amp; Lunas ({acceptedOffers.length})
+            Pesanan &amp; Lunas
           </button>
         </div>
       </header>
 
-      <div className="p-4 flex flex-col gap-4">
-        {/* Section - Ringkasan Penjualan (Figma 437:3231) */}
+      {/* Main Content */}
+      <div className="px-4 pt-4 flex flex-col gap-4">
+        {/* Section - Ringkasan Penjualan */}
         <section className="grid grid-cols-3 gap-2">
-          <div className="bg-white border border-[#e2e8f0] rounded-xl p-2.5">
-            <p className="text-[11px] font-medium text-[#64748b]">Siap Panen</p>
-            <p className="text-[14px] font-semibold text-[#0f172a]">
-              {harvestReadyPonds.length} Kolam
+          <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-[11px]">
+            <p className="text-[11px] font-medium leading-[16px] text-[#64748b]">
+              Siap Panen
+            </p>
+            <p className="text-[14px] font-semibold leading-[20px] text-[#0f172a] tabular-nums">
+              {readyPondsCount || 1} Kolam
             </p>
           </div>
-          <div className="bg-[#e6f7f4] rounded-xl p-2.5">
-            <p className="text-[11px] font-medium text-[#0f172a]">Suplai</p>
-            <p className="text-[14px] font-semibold text-[#0f172a]">
-              {(readySupplyKg / 1000).toFixed(2).replace('.', ',')} ton
+
+          <div className="bg-[#e6f7f4] rounded-[12px] pt-[10px] pb-[12px] px-[10px]">
+            <p className="text-[11px] font-medium leading-[16px] text-[#0f172a]">
+              Suplai
+            </p>
+            <p className="text-[14px] font-semibold leading-[20px] text-[#0f172a] tabular-nums">
+              {totalReadyTon}
             </p>
           </div>
-          <div className="bg-white border border-[#e2e8f0] rounded-xl p-2.5">
-            <p className="text-[11px] font-medium text-[#64748b]">Bulan Ini</p>
-            <p className="text-[14px] font-semibold text-[#0f172a]">
+
+          <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-[11px]">
+            <p className="text-[11px] font-medium leading-[16px] text-[#64748b]">
+              Bulan Ini
+            </p>
+            <p className="text-[14px] font-semibold leading-[20px] text-[#0f172a] tabular-nums">
               Rp 41,2 jt
             </p>
           </div>
         </section>
 
         {activeTab === 'permintaan' ? (
-          <section className="flex flex-col gap-3">
-            {pendingOffers.length === 0 ? (
-              <div className="bg-white border border-[#e2e8f0] rounded-2xl p-5 text-center">
-                <p className="text-[14px] font-semibold text-[#0f172a]">
-                  Belum Ada Permintaan Baru
-                </p>
-                <p className="text-[12px] text-[#64748b] mt-1">
-                  Kontrak B2B yang baru dialokasikan Admin akan muncul di sini.
-                </p>
-              </div>
-            ) : (
-              pendingOffers.map((offer) => {
-                const pondObj = ponds.find((p) => p.id === offer.pondId);
-                return (
-                  <article
-                    key={offer.id}
-                    className="bg-white border border-[#e2e8f0] rounded-2xl p-3 flex flex-col gap-3"
-                  >
-                    <div className="aspect-video relative rounded-xl overflow-hidden bg-[#ebf5fa]">
-                      <Image
-                        src={pondObj?.imageUrl || '/images/pond-4.jpg'}
-                        alt={offer.pondName}
-                        fill
-                        className="object-cover"
-                        sizes="360px"
-                      />
-                      <div className="absolute bottom-2.5 left-2.5 bg-[#e6f7f4] border border-[#0d9488] rounded-full px-3 py-0.5 inline-flex items-center gap-1.5">
-                        <span className="size-1.5 rounded-full bg-[#0d9488]" />
-                        <span className="text-[11px] font-medium text-[#0f172a]">
-                          Cocok {offer.aiMatchScorePct}% • {offer.pondName}{' '}
-                          {offer.species}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <h2 className="text-[14px] font-semibold text-[#0f172a]">
-                          {offer.buyerName} • {offer.allocatedKg} kg
-                        </h2>
-                        <span className="text-[11px] font-mono font-medium text-[#64748b]">
-                          {offer.id}
-                        </span>
-                      </div>
-                      <p className="text-[11px] font-medium text-[#64748b] mt-0.5">
-                        Total {formatRupiah(offer.estimatedPayoutIdr)} • Ambil{' '}
-                        {formatDateId(offer.targetHarvestDate)}
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleRespond(offer.id, true, offer.buyerName)
-                        }
-                        className="h-10 rounded-full bg-[#0c6b98] hover:bg-[#09577c] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                      >
-                        <CheckCircle2 className="size-4" />
-                        <span>Terima Kontrak</span>
-                      </button>
-
-                      <Link
-                        href={`/mitra/harvest/fulfill?offerId=${offer.id}`}
-                        className="h-10 rounded-full bg-white border border-[#e2e8f0] hover:bg-slate-50 text-[#0f172a] text-[13px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
-                      >
-                        <span>Atur Suplai</span>
-                        <ArrowRight className="size-3.5" />
-                      </Link>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleRespond(offer.id, false, offer.buyerName)
-                      }
-                      className="text-[11px] font-medium text-[#64748b] hover:text-[#dc2626] self-center inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <XCircle className="size-3.5" />
-                      <span>Tolak Penawaran</span>
-                    </button>
-                  </article>
-                );
-              })
-            )}
-          </section>
-        ) : (
-          <section className="flex flex-col gap-3">
-            {acceptedOffers.length === 0 ? (
-              <div className="bg-white border border-[#e2e8f0] rounded-2xl p-5 text-center">
-                <p className="text-[14px] font-semibold text-[#0f172a]">
-                  Belum Ada Kontrak Diterima
-                </p>
-              </div>
-            ) : (
-              acceptedOffers.map((offer) => (
-                <div
-                  key={offer.id}
-                  className="bg-white border border-[#e2e8f0] rounded-2xl p-4 flex flex-col gap-2"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[14px] font-semibold text-[#0f172a]">
-                      {offer.buyerName}
+          <div className="flex flex-col gap-4">
+            {/* Article - Featured Buyer Card */}
+            {featuredOffer ? (
+              <article className="bg-white border border-[#e2e8f0] rounded-[16px] p-[13px] flex flex-col gap-3">
+                <div className="aspect-video bg-[#ebf5fa] rounded-[12px] relative overflow-hidden">
+                  <img
+                    src="/images/pond-4.jpg"
+                    alt={`${featuredOffer.species} segar`}
+                    className="size-full object-cover"
+                  />
+                  <span className="absolute left-[10px] bottom-[10px] bg-[#e6f7f4] border border-[#0d9488] rounded-full px-[11px] py-[3px] inline-flex items-center gap-1.5 text-[11px] font-medium text-[#0f172a]">
+                    <span className="size-[6px] rounded-full bg-[#0d9488]" />
+                    <span>
+                      Cocok • {featuredOffer.pondName} {featuredOffer.species}
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#e6f7f4] text-[#0d9488] text-[11px] font-semibold">
-                      Diterima
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[14px] font-semibold leading-[20px] text-[#0f172a] truncate">
+                      {featuredOffer.buyerName} • {formatWeightKg(featuredOffer.allocatedKg)}
+                    </h2>
+                    <span className="text-[11px] font-medium text-[#64748b] shrink-0">
+                      2,4 km
                     </span>
                   </div>
-                  <p className="text-[12px] text-[#64748b]">
-                    {offer.pondName} • {offer.allocatedKg} kg {offer.species} •{' '}
-                    <span className="font-semibold text-[#0f172a]">
-                      {formatRupiah(offer.estimatedPayoutIdr)}
-                    </span>
-                  </p>
-                  <p className="text-[11px] font-mono text-[#0c6b98]">
-                    Kontrak {offer.id} • Order {offer.orderId}
+                  <p className="text-[11px] font-medium leading-[16px] text-[#64748b]">
+                    {formatRupiah(
+                      Math.round(
+                        featuredOffer.estimatedPayoutIdr /
+                          Math.max(1, featuredOffer.allocatedKg)
+                      )
+                    )}
+                    /kg • Ambil {formatDateId(featuredOffer.targetHarvestDate)}
                   </p>
                 </div>
-              ))
+
+                <Link
+                  href={`/mitra/harvest/fulfill?offerId=${featuredOffer.id}`}
+                  className="bg-[#0c6b98] hover:bg-[#09557a] h-[44px] rounded-full text-white text-[14px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <CheckCircle2 className="size-[18px]" />
+                  <span>Penuhi Supply</span>
+                </Link>
+              </article>
+            ) : (
+              <div className="bg-white border border-[#e2e8f0] rounded-[16px] p-5 text-center text-[13px] text-[#64748b]">
+                Belum ada permintaan buyer baru saat ini.
+              </div>
             )}
-          </section>
+
+            {/* Secondary Buyer Rows */}
+            {secondaryOffers.map((offer) => {
+              const pricePerKg = Math.round(
+                offer.estimatedPayoutIdr / Math.max(1, offer.allocatedKg)
+              );
+              return (
+                <article
+                  key={offer.id}
+                  className="bg-white border border-[#e2e8f0] rounded-[16px] p-[13px] flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="size-[36px] rounded-full bg-[#ebf5fa] text-[#0c6b98] flex items-center justify-center shrink-0">
+                      <Store className="size-[18px]" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold leading-[20px] text-[#0f172a] truncate">
+                        {offer.buyerName} • {offer.allocatedKg} kg {offer.species}
+                      </p>
+                      <p className="text-[11px] font-medium leading-[16px] text-[#64748b] truncate">
+                        {formatRupiah(pricePerKg)}/kg • {formatDateId(offer.targetHarvestDate)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleQuickOffer(offer.id, offer.buyerName)}
+                    className="bg-white border border-[#e2e8f0] hover:bg-[#f8fafc] h-[36px] px-[15px] rounded-full text-[11px] font-medium text-[#0f172a] shrink-0 cursor-pointer transition-colors"
+                  >
+                    Tawarkan
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="bg-white border border-[#e2e8f0] rounded-[16px] divide-y divide-[#e2e8f0]">
+            {historyOffers.length > 0 ? (
+              historyOffers.map((offer) => (
+                <div
+                  key={offer.id}
+                  className="p-3.5 flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="size-[36px] rounded-full bg-[#e6f7f4] text-[#0d9488] flex items-center justify-center shrink-0">
+                      <ShoppingBag className="size-[18px]" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold text-[#0f172a] truncate">
+                        {offer.buyerName} • {offer.allocatedKg} kg {offer.species}
+                      </p>
+                      <p className="text-[11px] font-medium text-[#64748b]">
+                        {formatRupiah(offer.estimatedPayoutIdr)} • {formatDateId(offer.targetHarvestDate)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
+                      offer.status === 'Diterima'
+                        ? 'bg-[#e6f7f4] text-[#0d9488]'
+                        : 'bg-[#fee2e2] text-[#dc2626]'
+                    }`}
+                  >
+                    {offer.status}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <div className="p-5 text-center text-[13px] text-[#64748b]">
+                Belum ada riwayat pesanan selesai.
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>
-  );
-}
-
-export default function MitraHarvestPage() {
-  return (
-    <Suspense fallback={<div className="p-6 text-center text-sm">Memuat...</div>}>
-      <MitraHarvestContent />
-    </Suspense>
   );
 }

@@ -101,6 +101,23 @@ export interface WaterRiskReport {
   overallByHorizon: Record<RiskHorizon, WaterRiskTarget>;
 }
 
+export interface WaterForecastTarget {
+  parameter: WaterParameter;
+  horizonMinutes: RiskHorizon;
+  unit: string;
+  currentValue: number | null;
+  predictedValue: number | null;
+  expectedChange: number | null;
+  method: string | null;
+  forecastKind: string | null;
+  readiness: string | null;
+  status: 'available' | 'unavailable';
+}
+
+export interface WaterForecastReport {
+  byParameter: Record<WaterParameter, Record<RiskHorizon, WaterForecastTarget>>;
+}
+
 export interface WaterAiRecommendation {
   title: string;
   action: string;
@@ -113,6 +130,7 @@ export interface WaterAiAnalysisResult {
   observedAt: string | null;
   warnings: string[];
   anomaly: WaterAnomalyReport;
+  forecast: WaterForecastReport;
   risk: WaterRiskReport;
 }
 
@@ -442,6 +460,77 @@ function computeTrendAndVolatility(points: ValidPoint[]): {
   }
   const slopePerMin = den > 0 ? num / den : 0;
   return { slopePerMin, volatility };
+}
+
+function roundParamReading(param: WaterParameter, value: number): number {
+  if (param === 'tds') return Math.round(value);
+  return Math.round(value * 100) / 100;
+}
+
+function computeParameterForecastTargets(
+  param: WaterParameter,
+  threshold: WaterParameterThreshold,
+  validPoints: ValidPoint[],
+  latestStatus: AnomalyStatus
+): Record<RiskHorizon, WaterForecastTarget> {
+  const emptyForecast = (horizonMinutes: RiskHorizon): WaterForecastTarget => ({
+    parameter: param,
+    horizonMinutes,
+    unit: threshold.unit,
+    currentValue: null,
+    predictedValue: null,
+    expectedChange: null,
+    method: null,
+    forecastKind: null,
+    readiness: 'unavailable',
+    status: 'unavailable',
+  });
+
+  if (
+    validPoints.length === 0 ||
+    latestStatus === 'insufficient_data' ||
+    latestStatus === 'invalid_data'
+  ) {
+    return {
+      30: emptyForecast(30),
+      60: emptyForecast(60),
+      120: emptyForecast(120),
+    };
+  }
+
+  const currentVal = validPoints[validPoints.length - 1].value;
+  const { slopePerMin } = computeTrendAndVolatility(validPoints);
+  const out = {} as Record<RiskHorizon, WaterForecastTarget>;
+
+  for (const h of RISK_HORIZONS) {
+    const rawPredicted =
+      slopePerMin !== null
+        ? currentVal + clamp(slopePerMin * h, -2 * threshold.margin, 2 * threshold.margin) * 0.5
+        : currentVal;
+    const boundedPredicted =
+      param === 'ph'
+        ? clamp(rawPredicted, 0, 14)
+        : param === 'temperature'
+        ? clamp(rawPredicted, 0, 60)
+        : Math.max(0, rawPredicted);
+    const predictedValue = roundParamReading(param, boundedPredicted);
+    const expectedChange = roundParamReading(param, predictedValue - currentVal);
+
+    out[h] = {
+      parameter: param,
+      horizonMinutes: h,
+      unit: threshold.unit,
+      currentValue: roundParamReading(param, currentVal),
+      predictedValue,
+      expectedChange,
+      method: slopePerMin !== null ? 'local_trend_dampened' : 'persistence',
+      forecastKind: 'selected_statistical',
+      readiness: 'baseline_only',
+      status: 'available',
+    };
+  }
+
+  return out;
 }
 
 function computeParameterRiskTargets(
@@ -806,7 +895,17 @@ export function computeLocalWaterV3(
     WaterParameter,
     Record<RiskHorizon, WaterRiskTarget>
   >;
+  const forecastByParameter = {} as Record<
+    WaterParameter,
+    Record<RiskHorizon, WaterForecastTarget>
+  >;
   for (const param of WATER_PARAMETERS) {
+    forecastByParameter[param] = computeParameterForecastTargets(
+      param,
+      thresholds[param],
+      validSeriesByParam[param],
+      parameters[param].status
+    );
     byParameter[param] = computeParameterRiskTargets(
       param,
       thresholds[param],
@@ -891,6 +990,9 @@ export function computeLocalWaterV3(
       method: 'rules_contextual_local_v3',
       parameters,
       activeIssues,
+    },
+    forecast: {
+      byParameter: forecastByParameter,
     },
     risk: {
       policyVersion: 'fiscycle-local-v3-policy',
@@ -1058,6 +1160,56 @@ export function parseUpstreamWaterV3Response(
     };
   };
 
+  const forecastObj = asObject(root.forecast);
+  const parseForecastTarget = (
+    entry: JsonObj | null,
+    parameter: WaterParameter,
+    horizonMinutes: RiskHorizon,
+    unit: string,
+    fallbackCurrent: number | null
+  ): WaterForecastTarget => {
+    const currentValue =
+      toFiniteNumber(entry?.current_value as number | null) ?? fallbackCurrent;
+    const rawPredicted = toFiniteNumber(entry?.predicted_value as number | null);
+    const predictedValue =
+      rawPredicted !== null ? roundParamReading(parameter, rawPredicted) : null;
+    const rawChange = toFiniteNumber(entry?.expected_change as number | null);
+    const expectedChange =
+      rawChange !== null
+        ? roundParamReading(parameter, rawChange)
+        : predictedValue !== null && currentValue !== null
+        ? roundParamReading(parameter, predictedValue - currentValue)
+        : null;
+
+    return {
+      parameter,
+      horizonMinutes,
+      unit,
+      currentValue,
+      predictedValue,
+      expectedChange,
+      method: typeof entry?.method === 'string' ? entry.method : null,
+      forecastKind: typeof entry?.forecast_kind === 'string' ? entry.forecast_kind : null,
+      readiness: typeof entry?.readiness === 'string' ? entry.readiness : null,
+      status: predictedValue !== null ? 'available' : 'unavailable',
+    };
+  };
+
+  const forecastByParameter = {} as Record<
+    WaterParameter,
+    Record<RiskHorizon, WaterForecastTarget>
+  >;
+  for (const param of WATER_PARAMETERS) {
+    const group = asObject(forecastObj?.[param]);
+    const unit = thresholds[param].unit;
+    const currentVal = latestValues[param];
+    forecastByParameter[param] = {
+      30: parseForecastTarget(asObject(group?.['30']), param, 30, unit, currentVal),
+      60: parseForecastTarget(asObject(group?.['60']), param, 60, unit, currentVal),
+      120: parseForecastTarget(asObject(group?.['120']), param, 120, unit, currentVal),
+    };
+  }
+
   const byParameter = {} as Record<
     WaterParameter,
     Record<RiskHorizon, WaterRiskTarget>
@@ -1118,6 +1270,9 @@ export function parseUpstreamWaterV3Response(
           : 'rules_contextual_isolation_forest',
       parameters,
       activeIssues,
+    },
+    forecast: {
+      byParameter: forecastByParameter,
     },
     risk: {
       policyVersion,
