@@ -1,49 +1,45 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ChevronLeft,
-  Home,
   MapPin,
   Minus,
   Plus,
-  Recycle,
   Store,
   Trash2,
+  Truck,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Switch } from '@/components/ui/switch';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useB2BCartStore } from '@/store/useB2BCartStore';
 import { useWastePointStore } from '@/store/useWastePointStore';
-import { formatPoints, formatRupiah } from '@/lib/format';
+import { getB2CProductImage } from '@/lib/b2cImages';
+import { computePointRedemption } from '@/lib/pricing';
+import { formatRupiah } from '@/lib/format';
 
 export default function B2CCheckoutPage() {
   const router = useRouter();
   const currentUser = useAuthStore((s) => s.currentUser);
   const b2cCart = useB2BCartStore((s) => s.b2cCart);
   const b2cFulfilment = useB2BCartStore((s) => s.b2cFulfilment);
-  const b2cEstimatedWasteKg = useB2BCartStore((s) => s.b2cEstimatedWasteKg);
   const b2cRedeemPoints = useB2BCartStore((s) => s.b2cRedeemPoints);
   const updateB2CCartQty = useB2BCartStore((s) => s.updateB2CCartQty);
   const removeFromB2CCart = useB2BCartStore((s) => s.removeFromB2CCart);
   const setB2CFulfilment = useB2BCartStore((s) => s.setB2CFulfilment);
-  const setB2CEstimatedWasteKg = useB2BCartStore(
-    (s) => s.setB2CEstimatedWasteKg
-  );
   const setB2CRedeemPoints = useB2BCartStore((s) => s.setB2CRedeemPoints);
   const computeB2CCheckoutTotals = useB2BCartStore(
     (s) => s.computeB2CCheckoutTotals
   );
   const submitB2COrder = useB2BCartStore((s) => s.submitB2COrder);
-
   const getWalletByUserId = useWastePointStore((s) => s.getWalletByUserId);
-  const submitWaste = useWastePointStore((s) => s.submitWaste);
 
-  const [buyerAddress, setBuyerAddress] = useState(currentUser?.address || '');
+  const [buyerAddress, setBuyerAddress] = useState(
+    currentUser?.address || 'Jl. Manyar Kertoarjo No. 21, Surabaya'
+  );
+  const [editingAddress, setEditingAddress] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const user = currentUser ?? {
@@ -59,6 +55,11 @@ export default function B2CCheckoutPage() {
   const wallet = user.id ? getWalletByUserId(user.id) : undefined;
   const balancePoints = wallet?.balancePoints ?? 0;
   const totals = computeB2CCheckoutTotals(balancePoints);
+  const maxRedeemPreview = computePointRedemption({
+    balancePoints,
+    subtotalIdr: totals.subtotalIdr,
+    enabled: true,
+  });
   const totalKg = b2cCart.reduce((sum, item) => sum + item.quantityKg, 0);
 
   const handlePlaceOrder = async () => {
@@ -69,35 +70,17 @@ export default function B2CCheckoutPage() {
     }
     const targetAddr =
       b2cFulfilment === 'Ambil di Depot'
-        ? 'Depot Fiscycle (Ambil Sendiri)'
+        ? 'Depot Fiscycle (Ambil di Tambak)'
         : buyerAddress.trim();
     if (!targetAddr) {
       toast.error('Masukkan alamat pengiriman terlebih dahulu');
+      setEditingAddress(true);
       return;
     }
 
     setSubmitting(true);
     try {
       const order = await submitB2COrder(user, balancePoints, targetAddr);
-
-      if (
-        b2cFulfilment === 'Antar + Jemput Sampah' &&
-        b2cEstimatedWasteKg > 0
-      ) {
-        const todayIso = new Date().toISOString().slice(0, 10);
-        await submitWaste({
-          contributorUserId: user.id,
-          contributorName: user.name,
-          contributorRole: 'b2c',
-          category: 'sisa_dapur',
-          categoryLabel: 'Sisa Dapur Rumah Tangga',
-          estimatedKg: b2cEstimatedWasteKg,
-          pickupDate: todayIso,
-          pickupSlot: 'Sekalian Antar Ikan',
-          pickupAddress: targetAddr,
-        });
-      }
-
       toast.success(`Pesanan ${order.id} berhasil dibuat!`);
       router.push('/b2c/orders');
     } catch (err) {
@@ -108,274 +91,280 @@ export default function B2CCheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] pb-44">
+    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] pb-[156px]">
       {/* Top Header Bar (Figma 437:5002) */}
-      <header className="sticky top-0 z-20 bg-white border-b border-[#e8eef3] px-5 py-3 flex items-center justify-between">
+      <header className="sticky top-0 z-20 bg-white border-b border-[#e8eef3] px-[20px] py-[12px] flex items-center justify-between">
         <button
           type="button"
           onClick={() => router.back()}
-          className="size-10 rounded-full bg-[#f8fafc] border border-[#e8eef3] flex items-center justify-center text-[#0f172a]"
           aria-label="Kembali"
+          className="size-[40px] rounded-full bg-[#f8fafc] border border-[#e8eef3] flex items-center justify-center text-[#0f172a] cursor-pointer"
         >
-          <ChevronLeft className="size-5" />
+          <ChevronLeft className="size-[20px]" />
         </button>
-        <h1 className="text-[16px] font-semibold text-[#0f172a]">
+        <h1 className="text-[16px] font-semibold leading-[22px] text-[#0f172a]">
           Ringkasan Pesanan
         </h1>
-        <div className="size-10" />
+        <div className="size-[40px]" />
       </header>
 
-      <div className="px-5 pt-4 space-y-3.5">
+      <div className="px-[20px] pt-[16px] flex flex-col gap-[12px]">
         {b2cCart.length === 0 ? (
-          <div className="bg-white border border-[#e8eef3] rounded-2xl p-8 text-center space-y-3">
+          <div className="bg-white border border-[#e8eef3] rounded-[16px] p-8 text-center flex flex-col items-center gap-3">
             <p className="text-[16px] font-bold text-[#0f172a]">
               Keranjang Belanja Kosong
             </p>
             <p className="text-[13px] text-[#64748b]">
-              Pilih ikan segar hasil budidaya sirkular dari Pasar Ikan untuk memulai pesanan.
+              Pilih ikan segar dari tambak mitra untuk memulai pesanan Anda.
             </p>
             <Link
               href="/b2c/marketplace"
-              className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#00629b] text-white text-[13px] font-semibold"
+              className="px-5 py-2.5 rounded-[12px] bg-[#00629b] text-white text-[13px] font-semibold"
             >
-              Lihat Pasar Ikan
+              Jelajahi Tambak
             </Link>
           </div>
         ) : (
           <>
-            {/* Order Items (Figma 437:5010) */}
-            <div className="space-y-2.5">
+            {/* Order Item Card(s) (Figma 437:5010) */}
+            <div className="flex flex-col gap-[10px]">
               {b2cCart.map((item) => (
-                <div
+                <article
                   key={item.product.id}
-                  className="bg-white border border-[#e8eef3] rounded-2xl px-3.5 py-3 flex items-center gap-3"
+                  className="bg-white border border-[#e8eef3] rounded-[16px] px-[14px] py-[12px] flex items-center gap-[12px]"
                 >
-                  <div className="relative size-14 rounded-2xl overflow-hidden shrink-0">
-                    <Image
-                      src={item.product.imageUrl}
+                  <div className="size-[56px] rounded-[16px] overflow-hidden shrink-0 bg-[#ebf5fa]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={getB2CProductImage(
+                        item.product.species,
+                        item.product.imageUrl
+                      )}
                       alt={item.product.name}
-                      fill
-                      className="object-cover"
+                      className="size-full object-cover"
                     />
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[14px] font-bold text-[#0f172a] truncate">
+                  <div className="flex-1 min-w-0 flex flex-col gap-[4px]">
+                    <p className="text-[15px] font-bold leading-[20px] text-[#0f172a] truncate">
                       {item.product.name}
                     </p>
-                    <p className="text-[12px] font-medium text-[#64748b] truncate">
-                      {item.quantityKg} kg · {item.product.farmName}
+                    <p className="text-[13px] font-medium leading-[18px] text-[#64748b] truncate">
+                      {item.quantityKg} kg · {item.product.farmName.split('·')[0].trim()}
                     </p>
-                    <div className="mt-1.5 flex items-center gap-2">
+                    <div className="flex items-center gap-2 pt-0.5">
                       <button
                         type="button"
                         onClick={() =>
                           updateB2CCartQty(item.product.id, item.quantityKg - 1)
                         }
-                        className="size-6 rounded-md border border-[#e8eef3] bg-[#f8fafc] flex items-center justify-center"
                         aria-label="Kurangi"
+                        className="size-[22px] rounded-[6px] border border-[#e8eef3] bg-[#f8fafc] flex items-center justify-center cursor-pointer"
                       >
                         <Minus className="size-3" />
                       </button>
-                      <span className="text-[12px] font-bold">
+                      <span className="text-[12px] font-bold tabular-nums">
                         {item.quantityKg} kg
                       </span>
                       <button
                         type="button"
                         onClick={() =>
-                          updateB2CCartQty(item.product.id, item.quantityKg + 1)
+                          updateB2CCartQty(
+                            item.product.id,
+                            Math.min(
+                              item.product.stockAvailableKg,
+                              item.quantityKg + 1
+                            )
+                          )
                         }
-                        className="size-6 rounded-md border border-[#e8eef3] bg-[#f8fafc] flex items-center justify-center"
                         aria-label="Tambah"
+                        className="size-[22px] rounded-[6px] border border-[#e8eef3] bg-[#f8fafc] flex items-center justify-center cursor-pointer"
                       >
                         <Plus className="size-3" />
                       </button>
                       <button
                         type="button"
                         onClick={() => removeFromB2CCart(item.product.id)}
-                        className="ml-1 text-rose-500 p-1"
                         aria-label="Hapus item"
+                        className="text-rose-500 p-0.5 ml-1 cursor-pointer"
                       >
                         <Trash2 className="size-3.5" />
                       </button>
                     </div>
                   </div>
-                  <p className="text-[15px] font-bold text-[#0f172a] shrink-0">
+                  <p className="text-[16px] font-bold leading-[22px] text-[#0f172a] shrink-0 tabular-nums">
                     {formatRupiah(item.quantityKg * item.product.pricePerKgIdr)}
                   </p>
-                </div>
+                </article>
               ))}
             </div>
 
             {/* Metode Pengambilan (Figma 437:5016) */}
-            <div className="bg-white border border-[#e8eef3] rounded-2xl p-4 space-y-3.5">
-              <h2 className="text-[17px] font-bold text-[#0f172a]">
+            <section className="bg-white border border-[#e8eef3] rounded-[16px] p-[16px] flex flex-col gap-[14px]">
+              <h2 className="text-[18px] font-bold leading-[24px] text-[#0f172a]">
                 Metode Pengambilan
               </h2>
 
-              <div className="bg-[#f8fafc] border border-[#e8eef3] rounded-xl p-1 flex gap-1">
+              <div className="bg-[#f8fafc] border border-[#e8eef3] rounded-[12px] p-[4px] flex gap-[4px]">
                 <button
                   type="button"
                   onClick={() => setB2CFulfilment('Antar + Jemput Sampah')}
-                  className={`flex-1 py-3 px-2 rounded-lg text-[13px] font-semibold flex items-center justify-center gap-1.5 transition ${
+                  className={`flex-1 py-[14px] px-[10px] rounded-[9px] text-[14px] flex items-center justify-center gap-[8px] cursor-pointer transition-colors ${
                     b2cFulfilment === 'Antar + Jemput Sampah'
-                      ? 'bg-[#00629b] text-white'
-                      : 'text-[#64748b]'
+                      ? 'bg-[#00629b] text-white font-semibold'
+                      : 'text-[#64748b] font-medium'
                   }`}
                 >
-                  <Home className="size-4" />
-                  <span>Kirim ke Rumah</span>
+                  <Truck className="size-[18px] shrink-0" />
+                  <span className="whitespace-nowrap">Kirim ke Rumah</span>
                 </button>
-
                 <button
                   type="button"
-                  onClick={() => setB2CFulfilment('Ambil di Depot')}
-                  className={`flex-1 py-3 px-2 rounded-lg text-[13px] font-semibold flex items-center justify-center gap-1.5 transition ${
+                  onClick={() => {
+                    setB2CFulfilment('Ambil di Depot');
+                    setEditingAddress(false);
+                  }}
+                  className={`flex-1 py-[14px] px-[10px] rounded-[10px] text-[14px] flex items-center justify-center gap-[8px] cursor-pointer transition-colors ${
                     b2cFulfilment === 'Ambil di Depot'
-                      ? 'bg-[#00629b] text-white'
-                      : 'text-[#64748b]'
+                      ? 'bg-[#00629b] text-white font-semibold'
+                      : 'text-[#64748b] font-medium'
                   }`}
                 >
-                  <Store className="size-4" />
-                  <span>Ambil di Depot</span>
+                  <Store className="size-[18px] shrink-0" />
+                  <span className="whitespace-nowrap">Ambil di Tambak</span>
                 </button>
               </div>
 
-              <div className="bg-[#f8fafc] border border-[#e8eef3] rounded-xl px-3 py-2.5 flex items-center gap-3">
-                <MapPin className="size-5 text-[#00629b] shrink-0" />
+              <div className="bg-[#f8fafc] border border-[#e8eef3] rounded-[12px] px-[12px] py-[10px] flex items-center gap-[12px]">
+                <MapPin className="size-[20px] text-[#00629b] shrink-0" />
                 <div className="flex-1 min-w-0">
                   {b2cFulfilment === 'Ambil di Depot' ? (
                     <>
-                      <p className="text-[13.5px] font-semibold text-[#0f172a] truncate">
-                        Depot Fiscycle (Gratis Ongkir)
+                      <p className="text-[14px] font-semibold leading-[20px] text-[#0f172a]">
+                        Depot Fiscycle (Ambil di Tambak)
                       </p>
-                      <p className="text-[12px] text-[#64748b]">
-                        Siap diambil hari ini, 09:00 - 17:00 WIB
+                      <p className="text-[13px] leading-[18px] text-[#64748b]">
+                        Gratis ongkos kirim
                       </p>
                     </>
-                  ) : (
+                  ) : editingAddress ? (
                     <input
                       type="text"
                       value={buyerAddress}
                       onChange={(e) => setBuyerAddress(e.target.value)}
-                      placeholder="Masukkan alamat pengiriman lengkap"
-                      className="w-full bg-transparent text-[13px] font-semibold text-[#0f172a] outline-none"
+                      placeholder="Masukkan alamat lengkap"
+                      className="w-full bg-white border border-[#cbd5e1] rounded-[8px] px-2.5 py-1.5 text-[13px] text-[#0f172a] focus:outline-none focus:border-[#00629b]"
                     />
+                  ) : (
+                    <>
+                      <p className="text-[14px] font-semibold leading-[20px] text-[#0f172a] line-clamp-2">
+                        {buyerAddress}
+                      </p>
+                      <p className="text-[13px] leading-[18px] text-[#64748b]">
+                        Estimasi tiba besok · Rantai Dingin
+                      </p>
+                    </>
                   )}
                 </div>
+                {b2cFulfilment === 'Antar + Jemput Sampah' && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingAddress((v) => !v)}
+                    className="text-[14px] font-semibold leading-[20px] text-[#00629b] shrink-0 cursor-pointer"
+                  >
+                    {editingAddress ? 'Simpan' : 'Ubah'}
+                  </button>
+                )}
               </div>
-
-              {b2cFulfilment === 'Antar + Jemput Sampah' && (
-                <div className="rounded-xl bg-[#ecfdf5] border border-[#99f6e4] p-3 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Recycle className="size-4 text-[#0d9488] shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-[12.5px] font-bold text-[#0f172a]">
-                        Titip Sampah Dapur ke Kurir
-                      </p>
-                      <p className="text-[11px] text-[#0d9488] font-medium">
-                        Estimasi +{b2cEstimatedWasteKg * 10} Eco-Points
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 bg-white border border-[#99f6e4] rounded-lg px-2 py-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setB2CEstimatedWasteKg(
-                          Math.max(0, b2cEstimatedWasteKg - 1)
-                        )
-                      }
-                      className="size-5 flex items-center justify-center text-[#0f172a]"
-                    >
-                      <Minus className="size-3" />
-                    </button>
-                    <span className="text-[12px] font-bold w-9 text-center">
-                      {b2cEstimatedWasteKg} kg
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setB2CEstimatedWasteKg(
-                          Math.min(15, b2cEstimatedWasteKg + 1)
-                        )
-                      }
-                      className="size-5 flex items-center justify-center text-[#0f172a]"
-                    >
-                      <Plus className="size-3" />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+            </section>
 
             {/* Eco-Points Discount Toggle (Figma 437:5038) */}
-            <div className="bg-white border border-[#e8eef3] rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[15px] font-bold text-[#0f172a]">
-                  Gunakan {formatPoints(balancePoints)}
+            <section className="bg-white border border-[#e8eef3] rounded-[16px] px-[16px] py-[14px] flex items-center justify-between gap-3">
+              <div className="flex-1 min-w-0 flex flex-col gap-[4px]">
+                <p className="text-[15px] font-bold leading-[20px] text-[#0f172a]">
+                  Gunakan {balancePoints.toLocaleString('id-ID')} Eco-Points
                 </p>
-                <p className="text-[13px] font-medium text-[#0d9488]">
-                  {b2cRedeemPoints
+                <p className="text-[13px] font-medium leading-[18px] text-[#0d9488]">
+                  {b2cRedeemPoints && totals.discountIdr > 0
                     ? `Diskon ${formatRupiah(totals.discountIdr)} aktif untuk pesanan ini`
-                    : `Hemat hingga ${formatRupiah(balancePoints * 100)} (maks. 20% subtotal)`}
+                    : balancePoints > 0
+                    ? `Potongan hingga ${formatRupiah(maxRedeemPreview.discountIdr)} (maks. 20%)`
+                    : 'Setor sampah organik untuk kumpulkan poin'}
                 </p>
               </div>
-              <Switch
-                checked={b2cRedeemPoints}
-                onCheckedChange={setB2CRedeemPoints}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={b2cRedeemPoints}
+                aria-label="Gunakan Eco-Points"
                 disabled={balancePoints <= 0}
-              />
-            </div>
+                onClick={() => setB2CRedeemPoints(!b2cRedeemPoints)}
+                className={`relative h-[30px] w-[52px] rounded-full transition-colors shrink-0 cursor-pointer disabled:opacity-40 ${
+                  b2cRedeemPoints && balancePoints > 0
+                    ? 'bg-[#0d9488]'
+                    : 'bg-[#cbd5e1]'
+                }`}
+              >
+                <span
+                  className={`absolute top-[3px] size-[24px] rounded-full bg-white shadow-xs transition-transform ${
+                    b2cRedeemPoints && balancePoints > 0
+                      ? 'translate-x-[25px] left-0'
+                      : 'translate-x-[3px] left-0'
+                  }`}
+                />
+              </button>
+            </section>
 
             {/* Rincian Pembayaran (Figma 437:5044) */}
-            <div className="bg-white border border-[#e8eef3] rounded-2xl p-4 space-y-2.5">
-              <p className="text-[15px] font-semibold text-[#0f172a]">
+            <section className="bg-white border border-[#e8eef3] rounded-[16px] p-[16px] flex flex-col gap-[10px]">
+              <h2 className="text-[15px] font-semibold leading-[20px] text-[#0f172a]">
                 Rincian Pembayaran
-              </p>
+              </h2>
               <div className="h-px bg-[#f4f7fa]" />
-              <div className="flex items-center justify-between text-[14px]">
+              <div className="flex items-center justify-between text-[14px] leading-[20px]">
                 <span className="text-[#64748b]">Harga Ikan ({totalKg} kg)</span>
-                <span className="font-semibold text-[#0f172a]">
+                <span className="font-semibold text-[#0f172a] tabular-nums">
                   {formatRupiah(totals.subtotalIdr)}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-[14px]">
+              <div className="flex items-center justify-between text-[14px] leading-[20px]">
                 <span className="text-[#64748b]">Ongkos Kirim</span>
-                <span className="font-semibold text-[#0f172a]">
-                  {formatRupiah(totals.shippingIdr)}
+                <span className="font-semibold text-[#0f172a] tabular-nums">
+                  {totals.shippingIdr === 0
+                    ? 'Gratis'
+                    : formatRupiah(totals.shippingIdr)}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-[14px]">
+              <div className="flex items-center justify-between text-[14px] leading-[20px]">
                 <span className="font-medium text-[#0d9488]">
                   Diskon Eco-Points
                 </span>
-                <span className="font-semibold text-[#00629b]">
-                  −{formatRupiah(totals.discountIdr)}
+                <span className="font-semibold text-[#00629b] tabular-nums">
+                  {totals.discountIdr > 0
+                    ? `−${formatRupiah(totals.discountIdr)}`
+                    : 'Rp 0'}
                 </span>
               </div>
-            </div>
+            </section>
           </>
         )}
       </div>
 
-      {/* Fixed Checkout Footer (Figma 437:5056) */}
+      {/* Checkout Footer (Figma 437:5056) */}
       {b2cCart.length > 0 && (
-        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-white border-t border-[#e8eef3] px-6 pt-3 pb-7 space-y-3 z-30">
+        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-white border-t border-[#e8eef3] px-[24px] pt-[12px] pb-[24px] flex flex-col gap-[16px] z-30">
           <div className="flex items-baseline justify-between">
-            <span className="text-[15px] font-medium text-[#64748b]">
+            <span className="text-[15px] font-medium leading-[20px] text-[#64748b]">
               Total Pembayaran
             </span>
-            <span className="text-[26px] font-extrabold text-[#0f172a] leading-none">
+            <span className="text-[28px] font-extrabold leading-[34px] text-[#0f172a] tabular-nums">
               {formatRupiah(totals.totalIdr)}
             </span>
           </div>
-
           <button
             type="button"
-            onClick={handlePlaceOrder}
             disabled={submitting}
-            className="w-full h-14 rounded-2xl bg-[#00629b] hover:bg-[#005282] disabled:opacity-60 text-white text-[16px] font-bold transition active:scale-[0.99]"
+            onClick={handlePlaceOrder}
+            className="w-full h-[58px] rounded-[16px] bg-[#00629b] hover:bg-[#005282] disabled:opacity-60 text-white text-[16px] font-bold leading-[22px] cursor-pointer transition-colors"
           >
             {submitting ? 'Memproses Pesanan...' : 'Pesan Ikan'}
           </button>

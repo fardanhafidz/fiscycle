@@ -1,191 +1,111 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ChevronLeft, Coins, LogOut, Package, Recycle } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useWastePointStore } from '@/store/useWastePointStore';
-import { useB2BCartStore } from '@/store/useB2BCartStore';
-import { formatNumberId, formatRupiah, formatDateId } from '@/lib/format';
-import {
-  Award,
-  QrCode,
-  ShieldCheck,
-  LogOut,
-  Package,
-  ShoppingBag,
-  MapPin,
-  Phone,
-  Mail,
-} from 'lucide-react';
+import { B2C_BUYER_AVATAR } from '@/lib/b2cImages';
+import { formatPoints, formatRupiah, pointsToRupiah } from '@/lib/format';
 
 export default function B2CProfilePage() {
   const router = useRouter();
-  const { currentUser, logout } = useAuthStore();
-  const { getWalletByUserId } = useWastePointStore();
-  const { orders } = useB2BCartStore();
+  const currentUser = useAuthStore((s) => s.currentUser);
+  const logout = useAuthStore((s) => s.logout);
+  const getWalletByUserId = useWastePointStore((s) => s.getWalletByUserId);
 
-  const wallet = currentUser?.id ? getWalletByUserId(currentUser.id) : undefined;
+  const userId = currentUser?.id ?? '';
+  const wallet = userId ? getWalletByUserId(userId) : undefined;
   const balancePoints = wallet?.balancePoints ?? 0;
-  const totalKg = wallet?.totalWasteContributedKg ?? 0;
-
-  const userName = currentUser?.name || 'Pelanggan B2C';
-  const userEmail = currentUser?.email || '-';
-  const userPhone = currentUser?.phone || '-';
-  const userAddress = currentUser?.address || 'Alamat belum diatur';
-
-  // Past household fish orders
-  const b2cOrders = orders.filter(
-    (o) =>
-      o.buyerChannel === 'b2c' &&
-      (!currentUser?.id || o.buyerUserId === currentUser.id)
-  );
-
-  const handleLogout = async () => {
-    await logout();
-    router.push('/auth/login');
-  };
 
   return (
-    <div className="min-h-screen bg-[#f3f9fc] pb-28 text-[#173251] font-sans antialiased">
-      {/* Top Banner */}
-      <div className="bg-gradient-to-b from-[#00566b] to-[#008d91] text-white px-4 pt-6 pb-6">
-        <div className="flex items-center gap-3">
-          <div className="size-14 rounded-full bg-white/20 border-2 border-white/40 flex items-center justify-center font-bold text-[20px] text-white">
-            {userName
-              .split(' ')
-              .map((n) => n[0])
-              .join('')
-              .slice(0, 2)
-              .toUpperCase()}
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-[17px] font-bold">{userName}</h1>
-              <span className="bg-[#14b97c] text-white text-[9px] font-bold px-1.5 py-0.2 rounded-full flex items-center gap-0.5">
-                <ShieldCheck className="size-2.5" />
-                Rumah Tangga
-              </span>
-            </div>
-            <p className="text-[12px] text-white/80">Keluarga Sirkular Binaan Fiscycle</p>
-            <p className="text-[10px] text-white/70 mt-0.5 flex items-center gap-1">
-              <MapPin className="size-3" />
-              {userAddress}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* QR Member Card */}
-      <div className="px-4 -mt-3">
-        <div className="bg-white border border-[#e7eff4] rounded-[12px] p-4 shadow-sm text-center space-y-2.5">
-          <span className="text-[10px] font-bold text-[#8192a5] uppercase tracking-wider block">
-            ID QR Member Rumah Tangga
-          </span>
-
-          <div className="size-32 mx-auto bg-[#f8fbfd] border-2 border-dashed border-[#b8d4e5] rounded-[10px] flex flex-col items-center justify-center p-2">
-            <QrCode className="size-16 text-[#008d91]" />
-            <p className="font-mono text-[9px] font-bold text-[#173251] mt-1">
-              {wallet?.qrCodePayload || 'FISCYCLE:WAL-0012'}
-            </p>
-          </div>
-
-          <p className="text-[11px] text-[#5b738e] leading-snug">
-            Tunjukkan kepada kurir Fiscycle saat penjemputan sampah organik dapur untuk verifikasi poin otomatis.
-          </p>
-        </div>
-      </div>
-
-      {/* Poin & Waste Stats */}
-      <div className="px-4 mt-3 grid grid-cols-2 gap-2.5">
-        <div className="bg-white border border-[#e7eff4] rounded-[10px] p-3 shadow-xs">
-          <div className="size-7 rounded-[6px] bg-[#e2f3fc] flex items-center justify-center text-[#00629b] mb-1.5">
-            <Award className="size-4 text-[#f69b23]" />
-          </div>
-          <p className="text-[18px] font-bold text-[#173251] leading-none">
-            {formatNumberId(balancePoints)}
-          </p>
-          <p className="text-[11px] font-semibold text-[#5a718c] mt-1">Saldo Poin Sirkular</p>
-          <p className="text-[9.5px] text-[#14b97c]">Setara {formatRupiah(balancePoints * 100)}</p>
-        </div>
-
-        <div className="bg-white border border-[#e7eff4] rounded-[10px] p-3 shadow-xs">
-          <div className="size-7 rounded-[6px] bg-[#e5f8ef] flex items-center justify-center text-[#14b97c] mb-1.5">
-            <Package className="size-4 text-[#14b97c]" />
-          </div>
-          <p className="text-[18px] font-bold text-[#173251] leading-none">
-            {formatNumberId(totalKg)} kg
-          </p>
-          <p className="text-[11px] font-semibold text-[#5a718c] mt-1">Total Sampah Didaur Ulang</p>
-          <p className="text-[9.5px] text-[#008d91]">Biokonversi Maggot BSF</p>
-        </div>
-      </div>
-
-      {/* Account Info Details */}
-      <div className="px-4 mt-4 space-y-2">
-        <h2 className="text-[12.5px] font-bold text-[#173251]">Informasi Kontak Akun</h2>
-        <div className="bg-white border border-[#e7eff4] rounded-[10px] p-3.5 space-y-2.5 text-xs text-[#5b738e] shadow-xs">
-          <div className="flex items-center gap-2">
-            <Phone className="size-3.5 text-[#008d91]" />
-            <span>{userPhone}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Mail className="size-3.5 text-[#008d91]" />
-            <span>{userEmail}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <MapPin className="size-3.5 text-[#008d91]" />
-            <span>{userAddress}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Orders */}
-      <div className="px-4 mt-4 space-y-2">
-        <h2 className="text-[12.5px] font-bold text-[#173251] flex items-center gap-1.5">
-          <ShoppingBag className="size-4 text-[#008d91]" />
-          Pesanan Ikan Terakhir
-        </h2>
-        {b2cOrders.length === 0 ? (
-          <div className="bg-white border border-[#e7eff4] rounded-[10px] p-4 text-center text-xs text-slate-400">
-            Belum ada transaksi pembelian ikan.
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {b2cOrders.map((ord) => (
-              <div
-                key={ord.id}
-                className="bg-white border border-[#e7eff4] rounded-[10px] p-3 shadow-xs flex items-center justify-between text-xs"
-              >
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono font-bold text-[#00629b]">{ord.id}</span>
-                    <span className="bg-[#e5f8ef] text-[#14b97c] text-[9.5px] font-bold px-1.5 py-0.2 rounded-full">
-                      {ord.status}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    {formatDateId(ord.createdAt || ord.deliveryDate)} · {ord.species} ({ord.quantityKg} kg)
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="font-bold text-[#173251]">{formatRupiah(ord.totalIdr)}</p>
-                  {ord.pointsRedeemed > 0 && (
-                    <p className="text-[10px] text-[#008d91]">Diskon {ord.pointsRedeemed} Poin</p>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* System Actions */}
-      <div className="px-4 mt-6 space-y-2">
+    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] pb-8">
+      <header className="sticky top-0 z-20 bg-white border-b border-[#e8eef3] px-[20px] py-[12px] flex items-center justify-between">
         <button
-          onClick={handleLogout}
-          className="w-full py-2.5 rounded-[8px] bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.99]"
+          type="button"
+          onClick={() => router.back()}
+          aria-label="Kembali"
+          className="size-[40px] rounded-full bg-[#f8fafc] border border-[#e8eef3] flex items-center justify-center text-[#0f172a] cursor-pointer"
         >
-          <LogOut className="size-3.5 text-rose-500" />
+          <ChevronLeft className="size-[20px]" />
+        </button>
+        <h1 className="text-[16px] font-semibold leading-[22px] text-[#0f172a]">
+          Profil Pembeli
+        </h1>
+        <div className="size-[40px]" />
+      </header>
+
+      <div className="px-[20px] pt-[16px] flex flex-col gap-[14px]">
+        <section className="bg-white border border-[#e8eef3] rounded-[16px] p-[16px] flex items-center gap-[14px]">
+          <div className="size-[52px] rounded-full overflow-hidden border border-[#e8eef3] shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={B2C_BUYER_AVATAR}
+              alt={currentUser?.name || 'Profil'}
+              className="size-full object-cover"
+            />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-[16px] font-bold text-[#0f172a] truncate">
+              {currentUser?.name || 'Pelanggan B2C'}
+            </h2>
+            <p className="text-[13px] text-[#64748b] truncate">
+              {currentUser?.email || '-'}
+            </p>
+            <p className="text-[12px] text-[#64748b] truncate mt-0.5">
+              {currentUser?.address || 'Surabaya'}
+            </p>
+          </div>
+        </section>
+
+        <section className="bg-[#ecfdf5] border border-[#69caaa] rounded-[16px] p-[16px] flex items-center justify-between">
+          <div>
+            <p className="text-[12px] font-semibold text-[#0d9488] flex items-center gap-1">
+              <Coins className="size-3.5" />
+              Saldo Eco-Points
+            </p>
+            <p className="text-[26px] font-extrabold text-[#0f172a] tabular-nums">
+              {formatPoints(balancePoints)}
+            </p>
+            <p className="text-[12px] font-medium text-[#00629b]">
+              Setara {formatRupiah(pointsToRupiah(balancePoints))}
+            </p>
+          </div>
+          {wallet && (
+            <div className="bg-white p-2 rounded-[12px] border border-[#99f6e4]">
+              <QRCodeSVG value={wallet.qrCodePayload} size={72} />
+            </div>
+          )}
+        </section>
+
+        <section className="bg-white border border-[#e8eef3] rounded-[16px] divide-y divide-[#f4f7fa]">
+          <Link
+            href="/b2c/orders"
+            className="px-[16px] py-[14px] flex items-center gap-3 text-[14px] font-semibold text-[#0f172a]"
+          >
+            <Package className="size-4 text-[#00629b]" />
+            <span>Pesanan Saya</span>
+          </Link>
+          <Link
+            href="/b2c/wallet"
+            className="px-[16px] py-[14px] flex items-center gap-3 text-[14px] font-semibold text-[#0f172a]"
+          >
+            <Recycle className="size-4 text-[#0d9488]" />
+            <span>Riwayat Sirkular &amp; Eco-Points</span>
+          </Link>
+        </section>
+
+        <button
+          type="button"
+          onClick={async () => {
+            await logout();
+            router.replace('/auth/login');
+          }}
+          className="w-full h-[48px] rounded-[14px] border border-rose-200 bg-rose-50/70 text-rose-600 text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <LogOut className="size-4" />
           <span>Keluar Akun</span>
         </button>
       </div>

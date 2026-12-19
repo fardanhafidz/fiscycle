@@ -1,355 +1,352 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
-  ArrowRight,
-  Coins,
+  ChevronRight,
   Fish,
-  Heart,
+  Leaf,
   MapPin,
-  Plus,
   Search,
   ShieldCheck,
-  Star,
+  X,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useB2BCartStore } from '@/store/useB2BCartStore';
 import { useMitraStore } from '@/store/useMitraStore';
 import { useWastePointStore } from '@/store/useWastePointStore';
-import { formatPoints, formatRupiah } from '@/lib/format';
-import type { FishSpecies } from '@/lib/types';
+import {
+  B2C_BUYER_AVATAR,
+  getB2CFarmImage,
+  getB2CProductImage,
+  getFirstName,
+} from '@/lib/b2cImages';
+import { formatRupiah } from '@/lib/format';
 
-const SPECIES_FILTERS: Array<'Semua' | FishSpecies> = [
-  'Semua',
-  'Nila',
-  'Bandeng',
-  'Lele',
-  'Udang Vaname',
-];
+interface FarmSummary {
+  id: string;
+  name: string;
+  cityLabel: string;
+  distanceKm: number;
+  minPriceIdr: number;
+  speciesSummary: string;
+  imageUrl: string;
+}
 
 export default function B2CMarketplacePage() {
-  const router = useRouter();
   const currentUser = useAuthStore((s) => s.currentUser);
   const retailCatalog = useB2BCartStore((s) => s.retailCatalog);
-  const b2cCart = useB2BCartStore((s) => s.b2cCart);
-  const addToB2CCart = useB2BCartStore((s) => s.addToB2CCart);
   const farm = useMitraStore((s) => s.farm);
   const getWalletByUserId = useWastePointStore((s) => s.getWalletByUserId);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedSpecies, setSelectedSpecies] = useState<'Semua' | FishSpecies>('Semua');
-  const [favorites, setFavorites] = useState<Record<string, boolean>>({});
+  const [showAllProducts, setShowAllProducts] = useState(false);
 
   const userId = currentUser?.id ?? '';
   const wallet = userId ? getWalletByUserId(userId) : undefined;
   const balancePoints = wallet?.balancePoints ?? 0;
 
-  const featuredFarms = useMemo(() => {
-    const map = new Map<
+  const firstName = getFirstName(currentUser?.name);
+  const userAddress = currentUser?.address || 'Surabaya';
+
+  const farms = useMemo<FarmSummary[]>(() => {
+    const grouped = new Map<
       string,
-      { id: string; name: string; location: string; image: string; speciesList: Set<string> }
+      {
+        id: string;
+        name: string;
+        distanceKm: number;
+        minPriceIdr: number;
+        species: Set<string>;
+      }
     >();
+
     for (const p of retailCatalog) {
-      const fId = encodeURIComponent(p.farmName || farm.name || 'Tambak Mitra');
-      const entry = map.get(fId) ?? {
-        id: fId,
-        name: p.farmName || farm.name || 'Tambak Mitra Fiscycle',
-        location: farm.city ? `${farm.city}, ${farm.province || 'Indonesia'}` : 'Terverifikasi IoT',
-        image: p.imageUrl || '/images/pond-4.jpg',
-        speciesList: new Set<string>(),
-      };
-      entry.speciesList.add(p.species);
-      map.set(fId, entry);
+      const farmName = p.farmName || farm.name || 'Tambak Mitra Fiscycle';
+      const id = encodeURIComponent(farmName);
+      const existing = grouped.get(id);
+      if (existing) {
+        existing.minPriceIdr = Math.min(existing.minPriceIdr, p.pricePerKgIdr);
+        existing.distanceKm = Math.min(existing.distanceKm, p.distanceKm);
+        existing.species.add(p.species);
+      } else {
+        grouped.set(id, {
+          id,
+          name: farmName,
+          distanceKm: p.distanceKm,
+          minPriceIdr: p.pricePerKgIdr,
+          species: new Set([p.species]),
+        });
+      }
     }
-    return Array.from(map.values()).map((f) => ({
-      id: f.id,
-      name: f.name,
-      location: f.location,
-      harvestTime: 'Panen Terjadwal Hari Ini',
-      image: f.image,
-      speciesNote: Array.from(f.speciesList).join(' & '),
-    }));
+
+    return Array.from(grouped.values()).map((entry, idx) => {
+      const parts = entry.name.split('·').map((s) => s.trim());
+      return {
+        id: entry.id,
+        name: parts[0] || entry.name,
+        cityLabel: parts[1] || farm.city || 'Jawa Timur',
+        distanceKm: entry.distanceKm,
+        minPriceIdr: entry.minPriceIdr,
+        speciesSummary: Array.from(entry.species).join(', '),
+        imageUrl: getB2CFarmImage(idx),
+      };
+    });
   }, [retailCatalog, farm]);
 
-  const filteredProducts = useMemo(() => {
-    return retailCatalog.filter((product) => {
-      const matchSpecies =
-        selectedSpecies === 'Semua' || product.species === selectedSpecies;
-      const q = searchQuery.trim().toLowerCase();
-      const matchQuery =
-        !q ||
-        product.name.toLowerCase().includes(q) ||
-        product.farmName.toLowerCase().includes(q) ||
-        product.species.toLowerCase().includes(q);
-      return matchSpecies && matchQuery;
-    });
-  }, [retailCatalog, selectedSpecies, searchQuery]);
+  const query = searchQuery.trim().toLowerCase();
+  const isFiltering = query.length > 0 || showAllProducts;
 
-  const totalCartKg = b2cCart.reduce((sum, item) => sum + item.quantityKg, 0);
-  const totalCartIdr = b2cCart.reduce(
-    (sum, item) => sum + item.quantityKg * item.product.pricePerKgIdr,
-    0
-  );
+  const matchedProducts = useMemo(() => {
+    if (!query) return retailCatalog;
+    return retailCatalog.filter(
+      (p) =>
+        p.name.toLowerCase().includes(query) ||
+        p.species.toLowerCase().includes(query) ||
+        p.farmName.toLowerCase().includes(query)
+    );
+  }, [retailCatalog, query]);
 
-  const toggleFavorite = (e: React.MouseEvent, id: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+  const heroFarm = farms[0] ?? null;
+  const secondaryFarms = farms.slice(1);
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] pb-32">
-      {/* Top White Header */}
-      <header className="sticky top-0 z-20 bg-white border-b border-[#e8eef3] px-5 pt-4 pb-3.5 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[12px] font-medium text-[#64748b]">
-              Halo, {currentUser?.name ?? 'Ibu Sari Wulandari'}
-            </p>
-            <h1 className="text-[20px] font-bold text-[#0f172a] tracking-tight">
-              Pasar Ikan Segar
+    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] pb-[20px]">
+      {/* Top Header Bar (Figma 437:4721) */}
+      <header className="sticky top-0 z-20 bg-white border-b border-[#e8eef3] px-[20px] pt-[14px] pb-[14px]">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-[4px] min-w-0">
+            <h1 className="text-[26px] font-bold leading-[32px] text-[#0f172a] tracking-[-0.01em] truncate">
+              Halo, {firstName}
             </h1>
+            <div className="flex items-center gap-[5px] min-w-0">
+              <MapPin
+                className="size-[14px] text-[#64748b] shrink-0"
+                strokeWidth={1.8}
+              />
+              <p className="text-[13px] font-medium leading-[18px] text-[#64748b] truncate">
+                {userAddress}
+              </p>
+            </div>
           </div>
 
           <Link
-            href="/b2c/wallet"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#e6f7f4] border border-[#99f6e4] px-3 py-1.5 text-[12px] font-bold text-[#0d9488]"
+            href="/b2c/profile"
+            aria-label="Profil Pembeli"
+            className="size-[36px] rounded-full overflow-hidden shrink-0 border border-[#e8eef3] bg-[#eff6ff]"
           >
-            <Coins className="size-3.5" />
-            <span>{formatPoints(balancePoints)}</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={B2C_BUYER_AVATAR}
+              alt={currentUser?.name || 'Profil'}
+              className="size-full object-cover"
+            />
           </Link>
         </div>
+      </header>
 
-        {/* Search Input */}
-        <div className="relative">
-          <Search className="size-4 text-[#94a3b8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+      {/* Main Content (Figma 437:4732) */}
+      <div className="px-[20px] pt-[16px] pb-[20px] flex flex-col gap-[14px]">
+        {/* Eco-Points Balance Card (Figma 437:4733) */}
+        <section className="bg-[#ecfdf5] border border-[#69caaa] rounded-[16px] px-[18px] py-[16px] flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-[4px] min-w-0">
+            <p className="text-[13px] font-semibold leading-[18px] text-[#0d9488]">
+              Saldo Eco-Points
+            </p>
+            <div className="flex items-baseline gap-[6px] whitespace-nowrap">
+              <span className="text-[34px] font-extrabold leading-[38px] text-[#0f172a] tabular-nums">
+                {balancePoints.toLocaleString('id-ID')}
+              </span>
+              <span className="text-[15px] font-semibold leading-[24px] text-[#0d9488]">
+                Eco-Points
+              </span>
+            </div>
+          </div>
+
+          <Link
+            href="/b2c/waste"
+            className="bg-[#0d9488] hover:bg-[#0f766e] rounded-[12px] px-[14px] py-[10px] flex items-center gap-[6px] text-white text-[13px] font-semibold leading-[18px] shrink-0 transition-colors"
+          >
+            <Leaf className="size-[16px]" strokeWidth={2} />
+            <span>Tambah</span>
+          </Link>
+        </section>
+
+        {/* Search Bar (Figma 437:4744) */}
+        <div className="bg-white border border-[#e8eef3] rounded-[14px] px-[14px] py-[12px] flex items-center gap-[12px] focus-within:border-[#00629b] transition-colors">
+          <Search
+            className="size-[20px] text-[#64748b] shrink-0"
+            strokeWidth={1.8}
+          />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari ikan nila, bandeng, atau tambak..."
-            className="w-full h-10 pl-10 pr-4 rounded-xl bg-[#f8fafc] border border-[#e8eef3] text-[13px] text-[#0f172a] placeholder:text-[#94a3b8] focus:outline-none focus:border-[#00629b]"
+            placeholder="Cari ikan atau tambak..."
+            className="w-full bg-transparent text-[15px] leading-[20px] text-[#0f172a] placeholder:text-[#64748b] focus:outline-none"
           />
-        </div>
-      </header>
-
-      <div className="px-5 pt-4 space-y-5">
-        {/* Species Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-          {SPECIES_FILTERS.map((species) => {
-            const active = selectedSpecies === species;
-            return (
-              <button
-                key={species}
-                type="button"
-                onClick={() => setSelectedSpecies(species)}
-                className={`shrink-0 px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition border ${
-                  active
-                    ? 'bg-[#00629b] text-white border-[#00629b]'
-                    : 'bg-white text-[#475569] border-[#e8eef3] hover:bg-slate-50'
-                }`}
-              >
-                {species}
-              </button>
-            );
-          })}
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Hapus pencarian"
+              className="text-[#64748b] hover:text-[#0f172a] shrink-0"
+            >
+              <X className="size-[16px]" />
+            </button>
+          )}
         </div>
 
-        {/* Eco Courier Highlight Banner */}
-        <Link
-          href="/b2c/waste"
-          className="block rounded-2xl bg-[#e6f7f4] border border-[#99f6e4] p-4"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="space-y-1">
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0d9488]">
-                <ShieldCheck className="size-3.5" />
-                Fiscycle Circular Delivery
-              </span>
-              <p className="text-[14px] font-bold text-[#0f172a] leading-snug">
-                Pesan ikan segar &amp; tukar sampah dapur jadi Eco-Points
-              </p>
-              <p className="text-[12px] text-[#475569]">
-                1 kg sampah organik = +10 Poin (Rp 1.000 potongan)
-              </p>
-            </div>
-            <span className="shrink-0 size-9 rounded-full bg-[#0d9488] text-white flex items-center justify-center">
-              <ArrowRight className="size-4" />
-            </span>
-          </div>
-        </Link>
-
-        {/* Tambak Mitra Terdekat */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[16px] font-bold text-[#0f172a]">
-              Tambak Mitra Terdekat
+        {/* Section Header (Figma 437:4750) */}
+        <section className="flex flex-col gap-[12px]">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[20px] font-bold leading-[26px] text-[#0f172a]">
+              {isFiltering ? 'Hasil Katalog Ikan' : 'Tambak Terdekat'}
             </h2>
-            <span className="text-[11px] font-semibold text-[#0d9488]">
-              Terverifikasi IoT
-            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (query) {
+                  setSearchQuery('');
+                  setShowAllProducts(false);
+                } else {
+                  setShowAllProducts((v) => !v);
+                }
+              }}
+              className="text-[14px] font-semibold leading-[20px] text-[#00629b] shrink-0 cursor-pointer"
+            >
+              {isFiltering ? 'Tutup' : 'Lihat semua'}
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-3">
-            {featuredFarms.map((f) => (
-              <Link
-                key={f.id}
-                href={`/b2c/farms/${f.id}`}
-                className="bg-white border border-[#e8eef3] rounded-2xl p-3 flex items-center gap-3 shadow-xs hover:border-[#00629b] transition"
-              >
-                <div className="relative size-16 rounded-xl overflow-hidden shrink-0">
-                  <Image
-                    src={f.image}
-                    alt={f.name}
-                    fill
-                    className="object-cover"
-                  />
+          {!isFiltering ? (
+            <>
+              {/* Hero Farm Card (Figma 437:4753) */}
+              {heroFarm ? (
+                <Link
+                  href={`/b2c/farms/${heroFarm.id}`}
+                  className="bg-white border border-[#e8eef3] rounded-[16px] p-[12px] flex flex-col gap-[10px] hover:border-[#00629b]/40 transition-colors"
+                >
+                  <div className="h-[134px] w-full rounded-[12px] overflow-hidden bg-[#ebf5fa]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={heroFarm.imageUrl}
+                      alt={heroFarm.name}
+                      className="size-full object-cover"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-[4px]">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="text-[18px] font-bold leading-[24px] text-[#0f172a] truncate">
+                        {heroFarm.name}
+                      </h3>
+                      <span className="text-[14px] font-semibold leading-[20px] text-[#00629b] shrink-0 tabular-nums">
+                        {heroFarm.distanceKm.toString().replace('.', ',')} km
+                      </span>
+                    </div>
+                    <p className="text-[13px] font-medium leading-[18px] text-[#64748b]">
+                      {heroFarm.speciesSummary} · Mulai{' '}
+                      {formatRupiah(heroFarm.minPriceIdr)}/kg
+                    </p>
+                    <div className="flex items-center gap-[5px] pt-[1px]">
+                      <ShieldCheck
+                        className="size-[14px] text-[#0d9488] shrink-0"
+                        strokeWidth={2}
+                      />
+                      <span className="text-[12px] font-semibold leading-[16px] text-[#0d9488]">
+                        Terverifikasi IoT Fiscycle
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              ) : (
+                <div className="bg-white border border-[#e8eef3] rounded-[16px] p-6 text-center space-y-2">
+                  <Fish className="size-8 text-[#94a3b8] mx-auto" />
+                  <p className="text-[15px] font-bold text-[#0f172a]">
+                    Belum ada katalog tambak aktif
+                  </p>
+                  <p className="text-[13px] text-[#64748b]">
+                    Produk ikan segar akan tampil otomatis setelah data tambak tersedia.
+                  </p>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[14px] font-bold text-[#0f172a] truncate">
-                    {f.name}
-                  </p>
-                  <p className="text-[12px] text-[#64748b] flex items-center gap-1 mt-0.5">
-                    <MapPin className="size-3 text-[#00629b]" />
-                    <span>{f.location}</span>
-                  </p>
-                  <p className="text-[11px] font-semibold text-[#0d9488] mt-1">
-                    {f.harvestTime} · {f.speciesNote}
-                  </p>
-                </div>
-                <ArrowRight className="size-4 text-[#94a3b8] shrink-0" />
-              </Link>
-            ))}
-          </div>
-        </section>
+              )}
 
-        {/* Panen Segar Hari Ini (2-col grid matching 3.01 / 3.02) */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[16px] font-bold text-[#0f172a]">
-              Panen Segar Hari Ini
-            </h2>
-            <span className="text-[12px] text-[#64748b]">
-              {filteredProducts.length} produk
-            </span>
-          </div>
-
-          {filteredProducts.length === 0 ? (
-            <div className="bg-white border border-[#e8eef3] rounded-2xl p-8 text-center space-y-2">
+              {/* Compact Secondary Farm Rows (Figma 437:4765 / 437:4773) */}
+              {secondaryFarms.map((item) => (
+                <Link
+                  key={item.id}
+                  href={`/b2c/farms/${item.id}`}
+                  className="bg-white border border-[#e8eef3] rounded-[14px] px-[12px] py-[10px] flex items-center gap-[12px] hover:border-[#00629b]/40 transition-colors"
+                >
+                  <div className="size-[62px] rounded-[10px] overflow-hidden shrink-0 bg-[#ebf5fa]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className="size-full object-cover"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0 flex flex-col gap-[3px]">
+                    <p className="text-[16px] font-bold leading-[21px] text-[#0f172a] truncate">
+                      {item.name}
+                    </p>
+                    <p className="text-[13px] font-medium leading-[18px] text-[#00629b] truncate">
+                      {item.cityLabel} ·{' '}
+                      {item.distanceKm.toString().replace('.', ',')} km
+                    </p>
+                    <p className="text-[12px] font-medium leading-[17px] text-[#64748b] truncate">
+                      {item.speciesSummary} · Mulai{' '}
+                      {formatRupiah(item.minPriceIdr)}/kg
+                    </p>
+                  </div>
+                  <ChevronRight className="size-[18px] text-[#94a3b8] shrink-0" />
+                </Link>
+              ))}
+            </>
+          ) : matchedProducts.length === 0 ? (
+            <div className="bg-white border border-[#e8eef3] rounded-[16px] p-6 text-center space-y-2">
               <Fish className="size-8 text-[#94a3b8] mx-auto" />
-              <p className="text-[14px] font-bold text-[#0f172a]">
+              <p className="text-[15px] font-bold text-[#0f172a]">
                 Ikan tidak ditemukan
               </p>
-              <p className="text-[12px] text-[#64748b]">
-                Coba ubah kata kunci pencarian atau pilih kategori Lainnya.
+              <p className="text-[13px] text-[#64748b]">
+                Coba kata kunci lain seperti Nila, Bandeng, atau Lele.
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
-              {filteredProducts.map((product) => {
-                const isFav = !!favorites[product.id];
-                const inCart = b2cCart.find((c) => c.product.id === product.id);
-                return (
-                  <div
-                    key={product.id}
-                    className="bg-white border border-[#e8eef3] rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between"
-                  >
-                    <Link href={`/b2c/products/${product.id}`} className="block">
-                      <div className="relative h-28 w-full">
-                        <Image
-                          src={product.imageUrl}
-                          alt={product.name}
-                          fill
-                          className="object-cover"
-                        />
-                        <button
-                          type="button"
-                          aria-label="Favorit"
-                          onClick={(e) => toggleFavorite(e, product.id)}
-                          className="absolute top-2 right-2 size-7 rounded-full bg-white/95 backdrop-blur-xs flex items-center justify-center shadow-xs"
-                        >
-                          <Heart
-                            className={`size-3.5 ${
-                              isFav
-                                ? 'fill-rose-500 text-rose-500'
-                                : 'text-[#64748b]'
-                            }`}
-                          />
-                        </button>
-                        <span className="absolute bottom-2 left-2 rounded-sm bg-[#0d9488] px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                          Panen Pagi Ini
-                        </span>
-                      </div>
-
-                      <div className="p-3 pb-2 space-y-1">
-                        <h3 className="text-[13px] font-bold text-[#0f172a] leading-snug line-clamp-2">
-                          {product.name}
-                        </h3>
-                        <div className="flex items-center gap-1 text-[10.5px]">
-                          <Star className="size-3 fill-amber-400 text-amber-400" />
-                          <span className="font-bold text-[#0f172a]">4.9</span>
-                          <span className="text-[#64748b]">· {product.distanceKm} km</span>
-                        </div>
-                      </div>
-                    </Link>
-
-                    <div className="px-3 pb-3 pt-1 space-y-2">
-                      <div>
-                        <p className="text-[15px] font-extrabold text-[#00629b] leading-none">
-                          {formatRupiah(product.pricePerKgIdr)}
-                          <span className="text-[11px] font-semibold text-[#64748b]">
-                            /kg
-                          </span>
-                        </p>
-                        <p className="text-[10px] text-[#64748b] mt-0.5">
-                          Stok {product.stockAvailableKg} kg · Min. 1 kg
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          addToB2CCart(product, 1);
-                          toast.success(`${product.name} (+1 kg) ditambahkan ke keranjang`);
-                        }}
-                        className="w-full py-1.5 rounded-lg bg-[#00629b] hover:bg-[#005282] text-white text-[12px] font-semibold flex items-center justify-center gap-1 transition active:scale-[0.98]"
-                      >
-                        <Plus className="size-3.5" />
-                        <span>
-                          {inCart ? `Tambah (${inCart.quantityKg} kg)` : 'Tambah'}
-                        </span>
-                      </button>
-                    </div>
+            <div className="flex flex-col gap-[10px]">
+              {matchedProducts.map((product) => (
+                <Link
+                  key={product.id}
+                  href={`/b2c/products/${product.id}`}
+                  className="bg-white border border-[#e8eef3] rounded-[14px] px-[12px] py-[10px] flex items-center gap-[12px] hover:border-[#00629b]/40 transition-colors"
+                >
+                  <div className="size-[62px] rounded-[10px] overflow-hidden shrink-0 bg-[#ebf5fa]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={getB2CProductImage(product.species, product.imageUrl)}
+                      alt={product.name}
+                      className="size-full object-cover"
+                    />
                   </div>
-                );
-              })}
+                  <div className="flex-1 min-w-0 flex flex-col gap-[3px]">
+                    <p className="text-[15px] font-bold leading-[20px] text-[#0f172a] truncate">
+                      {product.name}
+                    </p>
+                    <p className="text-[13px] font-semibold leading-[18px] text-[#00629b] tabular-nums">
+                      {formatRupiah(product.pricePerKgIdr)}/kg
+                    </p>
+                    <p className="text-[12px] font-medium leading-[16px] text-[#64748b] truncate">
+                      {product.farmName} · Stok {product.stockAvailableKg} kg
+                    </p>
+                  </div>
+                  <ChevronRight className="size-[18px] text-[#94a3b8] shrink-0" />
+                </Link>
+              ))}
             </div>
           )}
         </section>
       </div>
-
-      {/* Bottom Cart Summary CTA (above Bottom Navbar) */}
-      {b2cCart.length > 0 && (
-        <div className="fixed bottom-[86px] left-1/2 -translate-x-1/2 w-full max-w-[390px] px-5 z-30">
-          <button
-            type="button"
-            onClick={() => router.push('/b2c/checkout')}
-            className="w-full h-13 rounded-2xl bg-[#00629b] hover:bg-[#005282] text-white px-4 flex items-center justify-between shadow-lg transition"
-          >
-            <span className="text-[14px] font-bold">
-              {totalCartKg} kg · {formatRupiah(totalCartIdr)}
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold">
-              Lanjut Pesan
-              <ArrowRight className="size-4" />
-            </span>
-          </button>
-        </div>
-      )}
     </div>
   );
 }

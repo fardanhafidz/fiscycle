@@ -3,16 +3,22 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, ClipboardList, Recycle } from 'lucide-react';
-import { useB2BCartStore } from '@/store/useB2BCartStore';
+import { Home, ShoppingBag, Recycle } from 'lucide-react';
+
+export function shouldHideB2CBottomNav(pathname: string): boolean {
+  return (
+    pathname.startsWith('/b2c/farms/') ||
+    pathname.startsWith('/b2c/products/') ||
+    pathname.startsWith('/b2c/checkout') ||
+    pathname.startsWith('/b2c/waste') ||
+    pathname.startsWith('/b2c/profile')
+  );
+}
 
 export default function B2CBottomNavbar() {
   const pathname = usePathname();
-  const { b2cCart } = useB2BCartStore();
-  const totalCartKg = b2cCart.reduce((acc, item) => acc + item.quantityKg, 0);
 
-  // Hide bottom bar on focused sub-screens like product detail & checkout (3.03, 3.04) that have dedicated sticky action CTAs
-  if (pathname.startsWith('/b2c/products/') || pathname.startsWith('/b2c/checkout')) {
+  if (shouldHideB2CBottomNav(pathname)) {
     return null;
   }
 
@@ -21,18 +27,15 @@ export default function B2CBottomNavbar() {
       label: 'Beranda',
       href: '/b2c/marketplace',
       icon: Home,
-      isActive:
-        pathname === '/b2c' ||
-        pathname === '/b2c/marketplace' ||
-        pathname.startsWith('/b2c/farms'),
-      badge: null as string | null,
+      isActive: pathname === '/b2c' || pathname === '/b2c/marketplace',
+      activeColor: 'text-[#00629b]',
     },
     {
       label: 'Pesanan',
       href: '/b2c/orders',
-      icon: ClipboardList,
+      icon: ShoppingBag,
       isActive: pathname.startsWith('/b2c/orders'),
-      badge: totalCartKg > 0 ? `${totalCartKg} kg` : null,
+      activeColor: 'text-[#00629b]',
     },
     {
       label: 'Sirkular',
@@ -40,17 +43,15 @@ export default function B2CBottomNavbar() {
       icon: Recycle,
       isActive:
         pathname.startsWith('/b2c/wallet') ||
-        pathname.startsWith('/b2c/points') ||
-        pathname.startsWith('/b2c/waste') ||
-        pathname.startsWith('/b2c/profile'),
-      badge: null,
+        pathname.startsWith('/b2c/points'),
+      activeColor: 'text-[#0d9488]',
     },
   ];
 
   return (
     <nav
       aria-label="Navigasi Utama Pembeli"
-      className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 bg-white border-t border-[#e2e8f0] h-[72px] px-3 flex items-center"
+      className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 bg-white border-t border-[#cbd5e1] h-[82px] px-[12px] py-[18px] flex items-center justify-center"
     >
       <div className="grid grid-cols-3 w-full">
         {navItems.map((item) => {
@@ -59,25 +60,18 @@ export default function B2CBottomNavbar() {
             <Link
               key={item.href}
               href={item.href}
-              className="flex flex-col items-center justify-center gap-1 py-1.5 relative transition-colors"
+              className="flex flex-col items-center justify-center gap-[4px] px-[16px] py-[6px] transition-colors"
             >
-              <div className="relative">
-                <Icon
-                  className={`size-[22px] ${
-                    item.isActive ? 'text-[#00629b]' : 'text-[#475569]'
-                  }`}
-                  strokeWidth={item.isActive ? 2.2 : 1.75}
-                />
-                {item.badge && (
-                  <span className="absolute -top-1.5 -right-5 bg-[#00629b] text-white text-[9px] font-bold px-1.5 rounded-full leading-tight">
-                    {item.badge}
-                  </span>
-                )}
-              </div>
+              <Icon
+                className={`size-[22px] ${
+                  item.isActive ? item.activeColor : 'text-[#475569]'
+                }`}
+                strokeWidth={item.isActive ? 2.2 : 1.75}
+              />
               <span
-                className={`text-[12px] leading-[16px] ${
+                className={`text-[12px] leading-[16px] whitespace-nowrap ${
                   item.isActive
-                    ? 'font-semibold text-[#00629b]'
+                    ? `font-semibold ${item.activeColor}`
                     : 'font-medium text-[#475569]'
                 }`}
               >

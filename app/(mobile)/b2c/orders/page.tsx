@@ -1,27 +1,30 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  CheckCircle2,
-  MapPin,
-  Package,
-  Truck,
-} from 'lucide-react';
+import { Navigation, Package } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useB2BCartStore } from '@/store/useB2BCartStore';
+import { getB2CProductImage } from '@/lib/b2cImages';
 import { formatDateId, formatRupiah } from '@/lib/format';
 import type { FishOrder } from '@/lib/types';
 
-const PRODUCT_IMAGE_MAP: Record<string, string> = {
-  Nila: '/images/pond-4.jpg',
-  Bandeng: '/images/pond-3.jpg',
-  Lele: '/images/pond-6.jpg',
-  'Udang Vaname': '/images/pond-5.jpg',
-};
+function mapOrderStatusTitle(status: FishOrder['status']): string {
+  switch (status) {
+    case 'Dalam Pengiriman':
+      return 'Sedang Dikirim';
+    case 'Dialokasikan':
+      return 'Sedang Disiapkan';
+    case 'Menunggu Panen':
+      return 'Menunggu Panen';
+    case 'Menunggu Alokasi':
+      return 'Menunggu Alokasi';
+    case 'Selesai':
+      return 'Selesai';
+  }
+}
 
 export default function B2COrdersPage() {
   const router = useRouter();
@@ -35,9 +38,7 @@ export default function B2COrdersPage() {
 
   const userId = currentUser?.id ?? '';
   const myOrders = orders.filter(
-    (o) =>
-      o.buyerChannel === 'b2c' &&
-      (!userId || o.buyerUserId === userId)
+    (o) => o.buyerChannel === 'b2c' && (!userId || o.buyerUserId === userId)
   );
 
   const activeOrders = myOrders.filter((o) => o.status !== 'Selesai');
@@ -47,229 +48,212 @@ export default function B2COrdersPage() {
   const handleReorder = (order: FishOrder) => {
     const matched =
       retailCatalog.find((p) => p.species === order.species) ?? retailCatalog[0];
-    if (!matched) return;
+    if (!matched) {
+      toast.error('Produk sedang tidak tersedia di katalog.');
+      return;
+    }
     addToB2CCart(matched, Math.max(1, order.quantityKg));
     toast.success(`${matched.name} ditambahkan ke keranjang`);
     router.push('/b2c/checkout');
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] pb-28">
+    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] pb-[24px]">
       {/* Top Header Bar (Figma 437:5066) */}
-      <header className="sticky top-0 z-20 bg-white border-b border-[#e8eef3] px-5 pt-4 pb-3.5">
-        <h1 className="text-[28px] font-bold text-[#0f172a] leading-tight">
+      <header className="sticky top-0 z-20 bg-white border-b border-[#e8eef3] px-[20px] pt-[14px] pb-[14px]">
+        <h1 className="text-[28px] font-bold leading-[34px] text-[#0f172a]">
           Pesanan
         </h1>
       </header>
 
-      <div className="px-5 pt-4 space-y-4">
+      <div className="px-[20px] pt-[16px] flex flex-col gap-[16px]">
         {/* Order Tabs (Figma 437:5069) */}
-        <div className="bg-white border border-[#e8eef3] rounded-[14px] p-1 flex gap-1">
+        <div className="bg-white border border-[#e8eef3] rounded-[14px] p-[4px] flex gap-[4px]">
           <button
             type="button"
             onClick={() => setTab('Berlangsung')}
-            className={`flex-1 py-2.5 rounded-xl text-[14px] font-semibold transition ${
+            className={`flex-1 py-[10px] rounded-[12px] text-[14px] leading-[20px] cursor-pointer transition-colors ${
               tab === 'Berlangsung'
-                ? 'bg-[#00629b] text-white'
-                : 'text-[#64748b] hover:text-[#0f172a]'
+                ? 'bg-[#00629b] text-white font-semibold'
+                : 'text-[#64748b] font-medium'
             }`}
           >
-            Berlangsung ({activeOrders.length})
+            Berlangsung
           </button>
           <button
             type="button"
             onClick={() => setTab('Selesai')}
-            className={`flex-1 py-2.5 rounded-xl text-[14px] font-semibold transition ${
+            className={`flex-1 py-[10px] rounded-[12px] text-[14px] leading-[20px] cursor-pointer transition-colors ${
               tab === 'Selesai'
-                ? 'bg-[#00629b] text-white'
-                : 'text-[#64748b] hover:text-[#0f172a]'
+                ? 'bg-[#00629b] text-white font-semibold'
+                : 'text-[#64748b] font-medium'
             }`}
           >
-            Selesai ({completedOrders.length})
+            Selesai
           </button>
         </div>
 
-        {/* Active or Completed Orders */}
+        {/* Main Order List */}
         {shownOrders.length === 0 ? (
-          <div className="bg-white border border-[#e8eef3] rounded-2xl p-7 text-center space-y-2.5">
-            <Package className="size-8 text-[#94a3b8] mx-auto" />
+          <div className="bg-white border border-[#e8eef3] rounded-[16px] p-7 text-center flex flex-col items-center gap-2.5">
+            <Package className="size-8 text-[#94a3b8]" />
             <p className="text-[15px] font-bold text-[#0f172a]">
               Belum ada pesanan {tab.toLowerCase()}
             </p>
-            <p className="text-[12.5px] text-[#64748b]">
-              Jelajahi ikan panen pagi ini dari tambak mitra terdekat untuk memulai.
+            <p className="text-[13px] text-[#64748b]">
+              Pesan ikan segar dari tambak mitra terdekat untuk melacak status pengiriman di sini.
             </p>
             <Link
               href="/b2c/marketplace"
-              className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[#00629b] text-white text-[13px] font-semibold"
+              className="mt-1 px-4 py-2 rounded-[12px] bg-[#00629b] text-white text-[13px] font-semibold"
             >
-              Belanja Ikan Segar
+              Lihat Tambak
             </Link>
           </div>
-        ) : (
-          <div className="space-y-3">
+        ) : tab === 'Berlangsung' ? (
+          <div className="flex flex-col gap-[12px]">
             {shownOrders.map((order) => {
-              const imgUrl =
-                PRODUCT_IMAGE_MAP[order.species] ?? '/images/pond-4.jpg';
-              const isDelivering =
-                order.status === 'Dalam Pengiriman' ||
-                order.status === 'Dialokasikan';
-              const isDone = order.status === 'Selesai';
+              const imgUrl = getB2CProductImage(order.species);
+              const isDelivering = order.status === 'Dalam Pengiriman';
+              const isPrepared = order.status === 'Dialokasikan' || isDelivering;
               const isTrackingOpen = trackingOrderId === order.id;
 
               return (
-                <div
+                <article
                   key={order.id}
-                  className="bg-white border border-[#e8eef3] rounded-2xl p-4 space-y-3.5 shadow-xs"
+                  className="bg-white border border-[#e8eef3] rounded-[16px] p-[16px] flex flex-col gap-[14px]"
                 >
-                  <div className="flex items-baseline justify-between">
-                    <p className="text-[17px] font-bold text-[#00629b]">
-                      {order.status === 'Dialokasikan'
-                        ? 'Sedang Disiapkan'
-                        : order.status}
-                    </p>
-                    <p className="text-[12.5px] font-semibold text-[#0f172a]">
-                      {isDone
-                        ? formatDateId(order.deliveryDate)
-                        : 'Tiba ~10:30 WIB'}
-                    </p>
+                  {/* Status Header (Figma 437:5075) */}
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h2 className="text-[18px] font-bold leading-[24px] text-[#00629b]">
+                      {mapOrderStatusTitle(order.status)}
+                    </h2>
+                    <span className="text-[13px] font-semibold leading-[18px] text-[#0f172a] whitespace-nowrap">
+                      {formatDateId(order.deliveryDate)}
+                    </span>
                   </div>
 
-                  {/* 3-Step Progress Bar (Figma 437:5078) */}
-                  <div className="space-y-2">
-                    <div className="flex gap-1.5">
-                      <div className="h-1.5 flex-1 rounded-full bg-[#0d9488]" />
+                  {/* 3-Step Horizontal Progress Bars (Figma 437:5078) */}
+                  <div className="flex flex-col gap-[8px]">
+                    <div className="flex gap-[6px]">
+                      <div className="flex-1 h-[6px] rounded-full bg-[#0d9488]" />
                       <div
-                        className={`h-1.5 flex-1 rounded-full ${
-                          isDelivering || isDone
-                            ? 'bg-[#00629b]'
-                            : 'bg-[#cbd5e1]'
+                        className={`flex-1 h-[6px] rounded-full ${
+                          isPrepared ? 'bg-[#00629b]' : 'bg-[#cbd5e1]'
                         }`}
                       />
-                      <div
-                        className={`h-1.5 flex-1 rounded-full ${
-                          isDone ? 'bg-[#0d9488]' : 'bg-[#cbd5e1]'
-                        }`}
-                      />
+                      <div className="flex-1 h-[6px] rounded-full bg-[#cbd5e1]" />
                     </div>
-                    <div className="flex justify-between text-[12px]">
+                    <div className="grid grid-cols-3 text-[12px] leading-[16px]">
                       <span className="font-semibold text-[#0d9488]">
                         Dipanen
                       </span>
                       <span
-                        className={`font-bold ${
-                          isDelivering || isDone
-                            ? 'text-[#00629b]'
-                            : 'text-[#64748b]'
+                        className={`text-center ${
+                          isPrepared
+                            ? 'font-bold text-[#00629b]'
+                            : 'font-medium text-[#64748b]'
                         }`}
                       >
                         Dikirim
                       </span>
-                      <span
-                        className={`font-medium ${
-                          isDone ? 'text-[#0d9488]' : 'text-[#64748b]'
-                        }`}
-                      >
+                      <span className="font-medium text-[#64748b] text-right">
                         Tiba
                       </span>
                     </div>
                   </div>
 
-                  {/* Item Details Card */}
-                  <div className="bg-[#f8fafc] border border-[#e8eef3] rounded-xl p-2.5 flex items-center gap-3">
-                    <div className="relative size-14 rounded-xl overflow-hidden shrink-0">
-                      <Image
+                  {/* Order Item (Figma 437:5087) */}
+                  <div className="bg-[#f8fafc] border border-[#e8eef3] rounded-[12px] p-[10px] flex items-center gap-[14px]">
+                    <div className="size-[58px] rounded-[14px] overflow-hidden shrink-0 bg-[#ebf5fa]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
                         src={imgUrl}
                         alt={order.species}
-                        fill
-                        className="object-cover"
+                        className="size-full object-cover"
                       />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[14.5px] font-bold text-[#0f172a] truncate">
+                    <div className="flex-1 min-w-0 flex flex-col gap-[3px]">
+                      <p className="text-[15px] font-bold leading-[20px] text-[#0f172a] truncate">
                         Ikan {order.species} Segar
                       </p>
-                      <p className="text-[12.5px] text-[#64748b] truncate">
+                      <p className="text-[13px] font-medium leading-[18px] text-[#64748b] truncate">
                         {order.quantityKg} kg · {order.fulfilmentType}
                       </p>
-                      <p className="text-[13.5px] font-bold text-[#00629b] mt-0.5">
+                      <p className="text-[14px] font-bold leading-[18px] text-[#00629b] tabular-nums">
                         {formatRupiah(order.totalIdr)}
                       </p>
                     </div>
                   </div>
 
-                  {/* Action Buttons */}
-                  {!isDone ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTrackingOrderId(isTrackingOpen ? null : order.id)
-                        }
-                        className="w-full h-11 rounded-xl bg-[#00629b] hover:bg-[#005282] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition"
-                      >
-                        <Truck className="size-4" />
-                        <span>
-                          {isTrackingOpen ? 'Tutup Lacak Kurir' : 'Lacak Kurir'}
-                        </span>
-                      </button>
+                  {/* Button / Lacak Kurir (Figma 437:5093) */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTrackingOrderId(isTrackingOpen ? null : order.id)
+                    }
+                    className="w-full h-[46px] rounded-[12px] bg-[#00629b] hover:bg-[#005282] text-white text-[14px] font-semibold leading-[20px] flex items-center justify-center gap-[8px] cursor-pointer transition-colors"
+                  >
+                    <Navigation className="size-[16px]" />
+                    <span>
+                      {isTrackingOpen ? 'Tutup Detail Pengiriman' : 'Lacak Kurir'}
+                    </span>
+                  </button>
 
-                      {isTrackingOpen && (
-                        <div className="rounded-xl bg-[#f0f9ff] border border-[#bae6fd] p-3 space-y-2 text-[12px]">
-                          <div className="flex items-center gap-2 font-bold text-[#00629b]">
-                            <MapPin className="size-4" />
-                            <span>Kurir Rantai Dingin Fiscycle (#KRR-08)</span>
-                          </div>
-                          <p className="text-[#334155]">
-                            Boks pendingin suhu 2,4°C dalam perjalanan menuju{' '}
-                            <strong>{order.deliveryAddress}</strong>.
-                          </p>
-                          <p className="text-[11px] font-semibold text-[#0d9488] flex items-center gap-1">
-                            <CheckCircle2 className="size-3.5" />
-                            Siap jemput sampah dapur saat tiba di rumah
-                          </p>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleReorder(order)}
-                      className="w-full h-10 rounded-xl border border-[#00629b] text-[#00629b] hover:bg-[#f0f9ff] text-[13px] font-semibold transition"
-                    >
-                      Pesan Lagi
-                    </button>
+                  {isTrackingOpen && (
+                    <div className="rounded-[12px] bg-[#eff6ff] border border-[#bfdbfe] p-3 flex flex-col gap-1.5 text-[12px]">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-[#00629b]">
+                          ID Pesanan
+                        </span>
+                        <span className="font-mono font-bold text-[#0f172a]">
+                          {order.id}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#475569]">Metode</span>
+                        <span className="font-medium text-[#0f172a]">
+                          {order.fulfilmentType}
+                        </span>
+                      </div>
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="text-[#475569] shrink-0">Tujuan</span>
+                        <span className="font-medium text-[#0f172a] text-right">
+                          {order.deliveryAddress}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#475569]">Jadwal</span>
+                        <span className="font-medium text-[#0f172a]">
+                          {formatDateId(order.deliveryDate)}
+                        </span>
+                      </div>
+                    </div>
                   )}
-                </div>
+                </article>
               );
             })}
           </div>
-        )}
-
-        {/* Pesanan Sebelumnya Section (when viewing active tab) */}
-        {tab === 'Berlangsung' && completedOrders.length > 0 && (
-          <section className="space-y-2.5 pt-2">
-            <h2 className="text-[18px] font-bold text-[#0f172a]">
-              Pesanan Sebelumnya
-            </h2>
+        ) : (
+          <div className="flex flex-col gap-[10px]">
             {completedOrders.map((order) => (
-              <div
+              <article
                 key={order.id}
-                className="bg-white border border-[#e8eef3] rounded-[14px] p-3 flex items-center gap-3"
+                className="bg-white border border-[#e8eef3] rounded-[14px] p-[12px] flex items-center gap-[12px]"
               >
-                <div className="relative size-14 rounded-[14px] overflow-hidden shrink-0">
-                  <Image
-                    src={PRODUCT_IMAGE_MAP[order.species] ?? '/images/pond-4.jpg'}
+                <div className="size-[56px] rounded-[14px] overflow-hidden shrink-0 bg-[#ebf5fa]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={getB2CProductImage(order.species)}
                     alt={order.species}
-                    fill
-                    className="object-cover"
+                    className="size-full object-cover"
                   />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[14.5px] font-semibold text-[#0f172a] truncate">
+                <div className="flex-1 min-w-0 flex flex-col gap-[3px]">
+                  <p className="text-[15px] font-semibold leading-[20px] text-[#0f172a] truncate">
                     Ikan {order.species} Segar
                   </p>
-                  <p className="text-[12.5px] text-[#64748b]">
+                  <p className="text-[13px] font-medium leading-[18px] text-[#64748b] truncate">
                     {formatDateId(order.deliveryDate)} · {order.quantityKg} kg ·{' '}
                     {formatRupiah(order.totalIdr)}
                   </p>
@@ -277,11 +261,51 @@ export default function B2COrdersPage() {
                 <button
                   type="button"
                   onClick={() => handleReorder(order)}
-                  className="text-[13px] font-semibold text-[#00629b] shrink-0"
+                  className="text-[13px] font-semibold leading-[18px] text-[#00629b] shrink-0 cursor-pointer"
                 >
                   Pesan Lagi
                 </button>
-              </div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {/* Pesanan Sebelumnya Section on Berlangsung tab (Figma 437:5097) */}
+        {tab === 'Berlangsung' && completedOrders.length > 0 && (
+          <section className="flex flex-col gap-[10px]">
+            <h2 className="text-[18px] font-bold leading-[24px] text-[#0f172a]">
+              Pesanan Sebelumnya
+            </h2>
+            {completedOrders.map((order) => (
+              <article
+                key={order.id}
+                className="bg-white border border-[#e8eef3] rounded-[14px] p-[12px] flex items-center gap-[12px]"
+              >
+                <div className="size-[56px] rounded-[14px] overflow-hidden shrink-0 bg-[#ebf5fa]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={getB2CProductImage(order.species)}
+                    alt={order.species}
+                    className="size-full object-cover"
+                  />
+                </div>
+                <div className="flex-1 min-w-0 flex flex-col gap-[3px]">
+                  <p className="text-[15px] font-semibold leading-[20px] text-[#0f172a] truncate">
+                    Ikan {order.species} Segar
+                  </p>
+                  <p className="text-[13px] font-medium leading-[18px] text-[#64748b] truncate">
+                    {formatDateId(order.deliveryDate)} · {order.quantityKg} kg ·{' '}
+                    {formatRupiah(order.totalIdr)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleReorder(order)}
+                  className="text-[13px] font-semibold leading-[18px] text-[#00629b] shrink-0 cursor-pointer"
+                >
+                  Pesan Lagi
+                </button>
+              </article>
             ))}
           </section>
         )}

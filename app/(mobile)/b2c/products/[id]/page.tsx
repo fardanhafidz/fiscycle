@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import {
   ChevronLeft,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useB2BCartStore } from '@/store/useB2BCartStore';
+import { getB2CProductImage } from '@/lib/b2cImages';
 import { formatRupiah } from '@/lib/format';
 
 export default function B2CProductDetailPage() {
@@ -27,20 +27,22 @@ export default function B2CProductDetailPage() {
 
   if (!product) {
     return (
-      <div className="min-h-screen bg-[#f8fafc] flex flex-col items-center justify-center p-6 text-center space-y-3">
+      <div className="min-h-screen bg-[#f8fafc] flex flex-col items-center justify-center p-6 text-center gap-3">
         <p className="text-[16px] font-bold text-[#0f172a]">
           Produk tidak ditemukan
         </p>
         <button
           type="button"
           onClick={() => router.push('/b2c/marketplace')}
-          className="px-4 py-2 rounded-xl bg-[#00629b] text-white text-[13px] font-semibold"
+          className="px-5 py-2.5 rounded-[12px] bg-[#00629b] text-white text-[13px] font-semibold cursor-pointer"
         >
-          Kembali ke Pasar
+          Kembali ke Beranda
         </button>
       </div>
     );
   }
+
+  const maxQty = Math.max(1, product.stockAvailableKg);
 
   const handleOrder = () => {
     addToB2CCart(product, qtyKg);
@@ -49,100 +51,109 @@ export default function B2CProductDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] pb-28">
+    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] pb-[112px]">
       {/* Top Header Bar (Figma 437:4943) */}
-      <header className="sticky top-0 z-20 bg-white border-b border-[#e8eef3] px-5 py-3 flex items-center justify-between">
+      <header className="sticky top-0 z-20 bg-white border-b border-[#e8eef3] px-[20px] py-[12px] flex items-center justify-between">
         <button
           type="button"
           onClick={() => router.back()}
-          className="size-10 rounded-full bg-[#f8fafc] border border-[#e8eef3] flex items-center justify-center text-[#0f172a]"
           aria-label="Kembali"
+          className="size-[40px] rounded-full bg-[#f8fafc] border border-[#e8eef3] flex items-center justify-center text-[#0f172a] cursor-pointer"
         >
-          <ChevronLeft className="size-5" />
+          <ChevronLeft className="size-[20px]" />
         </button>
-        <h1 className="text-[16px] font-semibold text-[#0f172a]">
+        <h1 className="text-[16px] font-semibold leading-[22px] text-[#0f172a]">
           Detail Produk
         </h1>
         <button
           type="button"
           onClick={async () => {
             try {
-              if (typeof window !== 'undefined' && navigator.clipboard) {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                await navigator.share({
+                  title: product.name,
+                  url: window.location.href,
+                });
+                return;
+              }
+              if (typeof navigator !== 'undefined' && navigator.clipboard) {
                 await navigator.clipboard.writeText(window.location.href);
               }
-              toast.success('Tautan ketertelusuran produk disalin');
+              toast.success('Tautan produk disalin');
             } catch {
               toast.info('Salin URL browser untuk membagikan produk ini');
             }
           }}
-          className="size-10 rounded-full bg-[#f8fafc] border border-[#e8eef3] flex items-center justify-center text-[#0f172a]"
           aria-label="Bagikan"
+          className="size-[40px] rounded-full bg-[#f8fafc] border border-[#e8eef3] flex items-center justify-center text-[#0f172a] cursor-pointer"
         >
-          <Share2 className="size-4" />
+          <Share2 className="size-[18px]" />
         </button>
       </header>
 
-      <div className="px-5 pt-4 space-y-4">
-        {/* Product Overview Card */}
-        <div className="space-y-3.5">
-          <div className="relative h-52 w-full rounded-xl overflow-hidden border border-[#e8eef3]">
-            <Image
-              src={product.imageUrl}
+      <div className="px-[20px] pt-[16px] flex flex-col gap-[14px]">
+        {/* Product Overview (Figma 437:4953) */}
+        <section className="flex flex-col gap-[14px]">
+          <div className="h-[196px] w-full rounded-[12px] overflow-hidden bg-[#ebf5fa]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={getB2CProductImage(product.species, product.imageUrl)}
               alt={product.name}
-              fill
-              className="object-cover"
+              className="size-full object-cover"
             />
           </div>
 
-          <div className="px-1 space-y-2">
-            <h2 className="text-[24px] font-bold text-[#0f172a] leading-tight">
+          <div className="px-[4px] flex flex-col gap-[8px]">
+            <h2 className="text-[24px] font-bold leading-[30px] text-[#0f172a]">
               {product.name}
             </h2>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-[30px] font-extrabold text-[#00629b] leading-none">
+            <div className="flex items-baseline gap-[6px]">
+              <span className="text-[30px] font-extrabold leading-[34px] text-[#00629b] tabular-nums">
                 {formatRupiah(product.pricePerKgIdr)}
               </span>
-              <span className="text-[16px] font-medium text-[#64748b]">
+              <span className="text-[16px] font-medium leading-[24px] text-[#64748b]">
                 / kg
               </span>
             </div>
-            <p className="text-[14px] text-[#64748b] leading-relaxed">
-              Dipanen segar dari tambak mitra Fiscycle dengan pakan maggot BSF sirkular. Ukuran {product.sizeGradeLabel}, bersih, dan siap olah.
+            <p className="text-[14px] leading-[21px] text-[#64748b]">
+              Dipanen segar dari tambak mitra Fiscycle. Ukuran{' '}
+              {product.sizeGradeLabel}, stok tersedia {product.stockAvailableKg}{' '}
+              kg, bersih dan siap olah.
             </p>
           </div>
-        </div>
+        </section>
 
         {/* Ketertelusuran Card (Figma 437:4961) */}
-        <div className="bg-white border border-[#e8eef3] rounded-2xl p-4 space-y-3">
-          <h3 className="text-[18px] font-bold text-[#0f172a]">
+        <section className="bg-white border border-[#e8eef3] rounded-[16px] p-[16px] flex flex-col gap-[12px]">
+          <h3 className="text-[18px] font-bold leading-[24px] text-[#0f172a]">
             Ketertelusuran
           </h3>
 
-          <div className="flex items-center gap-3.5">
-            <div className="size-10 rounded-xl bg-[#eff6ff] flex items-center justify-center text-[#00629b] shrink-0">
-              <MapPin className="size-5" />
+          <div className="flex items-center gap-[14px]">
+            <div className="size-[42px] rounded-[12px] bg-[#eff6ff] flex items-center justify-center text-[#00629b] shrink-0">
+              <MapPin className="size-[20px]" />
             </div>
-            <div>
-              <p className="text-[13px] font-medium text-[#64748b]">
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium leading-[18px] text-[#64748b]">
                 Asal Tambak
               </p>
-              <p className="text-[15px] font-semibold text-[#0f172a]">
-                {product.farmName} ({product.distanceKm} km)
+              <p className="text-[15px] font-semibold leading-[22px] text-[#0f172a] truncate">
+                {product.farmName}
               </p>
             </div>
           </div>
 
           <div className="h-px bg-[#f4f7fa]" />
 
-          <div className="flex items-center gap-3.5">
-            <div className="size-10 rounded-xl bg-[#eff6ff] flex items-center justify-center text-[#00629b] shrink-0">
-              <Clock className="size-5" />
+          <div className="flex items-center gap-[14px]">
+            <div className="size-[42px] rounded-[12px] bg-[#eff6ff] flex items-center justify-center text-[#00629b] shrink-0">
+              <Clock className="size-[20px]" />
             </div>
-            <div>
-              <p className="text-[13px] font-medium text-[#64748b]">
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium leading-[18px] text-[#64748b]">
                 Waktu Panen
               </p>
-              <p className="text-[15px] font-semibold text-[#0f172a]">
+              <p className="text-[15px] font-semibold leading-[22px] text-[#0f172a] truncate">
                 {product.harvestedLabel}
               </p>
             </div>
@@ -150,52 +161,51 @@ export default function B2CProductDetailPage() {
 
           <div className="h-px bg-[#f4f7fa]" />
 
-          <div className="flex items-center gap-3.5">
-            <div className="size-10 rounded-xl bg-[#ecfdf5] flex items-center justify-center text-[#0d9488] shrink-0">
-              <ShieldCheck className="size-5" />
+          <div className="flex items-center gap-[14px]">
+            <div className="size-[42px] rounded-[12px] bg-[#ecfdf5] flex items-center justify-center text-[#0d9488] shrink-0">
+              <ShieldCheck className="size-[20px]" />
             </div>
-            <div>
-              <p className="text-[13px] font-medium text-[#64748b]">
-                Kualitas Air &amp; Pakan
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium leading-[18px] text-[#64748b]">
+                Kualitas Air
               </p>
-              <p className="text-[15px] font-semibold text-[#0d9488]">
+              <p className="text-[15px] font-semibold leading-[22px] text-[#0d9488]">
                 Terverifikasi IoT Fiscycle
               </p>
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* Fixed Bottom Action Bar (Figma 437:4989) */}
-      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-white border-t border-[#e8eef3] px-5 pt-3 pb-6 flex items-center gap-3 z-30">
-        <div className="h-14 w-32 rounded-2xl bg-[#f8fafc] border border-[#e8eef3] px-3.5 flex items-center justify-between shrink-0">
+      {/* Bottom Action Bar (Figma 437:4989) */}
+      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-white border-t border-[#e8eef3] px-[24px] pt-[16px] pb-[24px] flex items-center gap-[12px] z-30">
+        <div className="w-[116px] h-[56px] rounded-[16px] bg-[#f8fafc] border border-[#e8eef3] px-[14px] flex items-center justify-between shrink-0">
           <button
             type="button"
             onClick={() => setQtyKg((q) => Math.max(1, q - 1))}
-            className="size-7 flex items-center justify-center text-[#0f172a]"
             aria-label="Kurangi berat"
+            className="text-[#0f172a] cursor-pointer"
           >
-            <Minus className="size-4" />
+            <Minus className="size-[16px]" />
           </button>
-          <span className="text-[15px] font-bold text-[#0f172a]">
+          <span className="text-[15px] font-bold leading-[20px] text-[#0f172a] tabular-nums">
             {qtyKg} kg
           </span>
           <button
             type="button"
-            onClick={() =>
-              setQtyKg((q) => Math.min(product.stockAvailableKg, q + 1))
-            }
-            className="size-7 flex items-center justify-center text-[#0f172a]"
+            onClick={() => setQtyKg((q) => Math.min(maxQty, q + 1))}
             aria-label="Tambah berat"
+            className="text-[#0f172a] cursor-pointer"
           >
-            <Plus className="size-4" />
+            <Plus className="size-[16px]" />
           </button>
         </div>
 
         <button
           type="button"
           onClick={handleOrder}
-          className="flex-1 h-14 rounded-2xl bg-[#00629b] hover:bg-[#005282] text-white text-[16px] font-bold transition active:scale-[0.99]"
+          disabled={product.stockAvailableKg <= 0}
+          className="flex-1 h-[56px] rounded-[16px] bg-[#00629b] hover:bg-[#005282] disabled:opacity-50 text-white text-[16px] font-bold leading-[22px] cursor-pointer transition-colors"
         >
           Lanjut Pesan
         </button>
