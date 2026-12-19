@@ -13,7 +13,6 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -160,8 +159,6 @@ function PondDetailContent() {
   );
   const [loadingChart, setLoadingChart] = useState(false);
 
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
   const [aiEngine, setAiEngine] = useState<WaterAiEngine | null>(null);
   const [aiAnomaly, setAiAnomaly] = useState<WaterAnomalyReport | null>(null);
   const [aiForecast, setAiForecast] = useState<WaterForecastReport | null>(null);
@@ -284,8 +281,6 @@ function PondDetailContent() {
 
   const loadAiDiagnostics = async (signal?: AbortSignal) => {
     if (!pondId || signal?.aborted) return;
-    setAiLoading(true);
-    setAiError(null);
     try {
       const q = new URLSearchParams();
       if (pondPh != null) q.set('ph', String(pondPh));
@@ -313,9 +308,6 @@ function PondDetailContent() {
       );
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return;
-      setAiError('Gagal memuat analisis AI kualitas air.');
-    } finally {
-      if (!signal?.aborted) setAiLoading(false);
     }
   };
 
@@ -926,49 +918,7 @@ function PondDetailContent() {
         {/* TAB 2: DIAGNOSTIK AI */}
         {activeTab === 'ai' && (
           <div className="flex flex-col gap-4">
-            {/* Verdict Hero Card */}
-            <section
-              className={`rounded-[16px] p-4 flex flex-col gap-2 border ${
-                aiAnomaly?.status === 'anomaly' || isCritical
-                  ? 'bg-[#fee2e2] border-[#fecaca]'
-                  : aiAnomaly?.status === 'warning' || isWarning
-                  ? 'bg-[#fef3c7] border-[#fde68a]'
-                  : 'bg-[#e6f7f4] border-[#0d9488]/30'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0f172a]">
-                  <Sparkles className="size-3.5 text-[#0c6b98]" />
-                  <span>
-                    {aiEngine === 'LIVE_WATER_V3' ? 'Live AI Engine V3' : 'Local Engine V3'}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => loadAiDiagnostics()}
-                  disabled={aiLoading}
-                  className="bg-white/90 border border-[#e2e8f0] h-[28px] px-2.5 rounded-full text-[11px] font-medium text-[#0f172a] inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
-                >
-                  <RefreshCw className={`size-3 ${aiLoading ? 'animate-spin' : ''}`} />
-                  <span>Muat Ulang</span>
-                </button>
-              </div>
-
-              <h3 className="text-[18px] font-bold leading-[24px] text-[#0f172a]">
-                {aiLoading
-                  ? 'Menganalisis kualitas air...'
-                  : aiAnomaly?.status === 'anomaly'
-                  ? 'Anomali Kualitas Air Terdeteksi'
-                  : aiAnomaly?.status === 'warning'
-                  ? 'Parameter Perlu Perhatian'
-                  : 'Kualitas Air Normal & Stabil'}
-              </h3>
-
-              <p className="text-[12px] font-medium text-[#0f172a]/80">
-                {aiError ??
-                  `${aiAnomaly?.historyAvailable ?? detailChart.rawCount} pembacaan sensor dievaluasi • Kualitas data ${aiAnomaly?.dataQuality ?? 'VALID'}`}
-              </p>
-            </section>
+            {/* Verdict Hero Card (Live AI Engine V3) hidden */}
 
             {/* Explainable AI (LLM) Interpretation Card */}
             <section className="bg-white border border-[#e2e8f0] rounded-[16px] p-4 flex flex-col gap-3">
