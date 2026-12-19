@@ -238,6 +238,7 @@ function PondDetailContent() {
         recordedAt: string | null;
       };
       analysis: WaterAiAnalysisResult;
+      force?: boolean;
     },
     signal?: AbortSignal
   ) => {
@@ -258,6 +259,18 @@ function PondDetailContent() {
       };
       if (!signal?.aborted && json.explanation) {
         setXaiData(json.explanation);
+        if (payload.force) {
+          if (
+            json.explanation.cacheStatus === 'COOLDOWN_ACTIVE' &&
+            json.explanation.cooldownRemainingSec
+          ) {
+            toast.info(
+              `Analisis masih segar. Bisa diperbarui lagi dalam ${json.explanation.cooldownRemainingSec} detik.`
+            );
+          } else if (json.explanation.cached === false) {
+            toast.success('Interpretasi AI diperbarui.');
+          }
+        }
       }
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return;
@@ -298,33 +311,6 @@ function PondDetailContent() {
       setAiRecommendations(
         Array.isArray(data.recommendations) ? data.recommendations : []
       );
-
-      if (data.anomaly && data.risk) {
-        void fetchXaiExplanation(
-          {
-            pondName: data.pondName ?? pond?.name ?? 'Kolam',
-            species: data.species ?? pond?.species ?? 'Lele',
-            cycleDay: pond?.cycleDay ?? null,
-            telemetry: {
-              ph: data.telemetry?.ph ?? pondPh,
-              temperatureC: data.telemetry?.temperatureC ?? pondTemp,
-              turbidityNtu: data.telemetry?.turbidityNtu ?? pondNtu,
-              tdsPpm: data.telemetry?.tdsPpm ?? pondTds,
-              recordedAt: data.anomaly?.latestTimestamp ?? pondRecordedAt,
-            },
-            analysis: {
-              engine: data.aiEngine ?? 'LOCAL_V3_ENGINE',
-              releaseVersion: data.releaseVersion ?? '3.0.0-final',
-              observedAt: data.anomaly?.latestTimestamp ?? null,
-              warnings: [],
-              anomaly: data.anomaly,
-              forecast: data.forecast,
-              risk: data.risk,
-            },
-          },
-          signal
-        );
-      }
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return;
       setAiError('Gagal memuat analisis AI kualitas air.');
@@ -340,6 +326,54 @@ function PondDetailContent() {
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pondId, pondRecordedAt, pondPh, pondTemp, pondNtu, pondTds]);
+
+  const aiAnomalyStatus = aiAnomaly?.status ?? null;
+  const aiRisk120Level = aiRisk?.overallByHorizon[120]?.riskLevel ?? null;
+  const aiAnomalyTimestamp = aiAnomaly?.latestTimestamp ?? null;
+
+  useEffect(() => {
+    if (activeTab !== 'ai' || !pondId || !aiAnomaly || !aiRisk || !aiForecast) {
+      return;
+    }
+    const controller = new AbortController();
+    Promise.resolve().then(() =>
+      fetchXaiExplanation(
+        {
+          pondName: pond?.name ?? 'Kolam',
+          species: pond?.species ?? 'Lele',
+          cycleDay: pond?.cycleDay ?? null,
+          telemetry: {
+            ph: pondPh,
+            temperatureC: pondTemp,
+            turbidityNtu: pondNtu,
+            tdsPpm: pondTds,
+            recordedAt: aiAnomalyTimestamp ?? pondRecordedAt,
+          },
+          analysis: {
+            engine: aiEngine ?? 'LOCAL_V3_ENGINE',
+            releaseVersion: aiReleaseVersion,
+            observedAt: aiAnomalyTimestamp,
+            warnings: [],
+            anomaly: aiAnomaly,
+            forecast: aiForecast,
+            risk: aiRisk,
+          },
+          force: false,
+        },
+        controller.signal
+      )
+    );
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    activeTab,
+    pondId,
+    aiAnomalyStatus,
+    aiRisk120Level,
+    aiAnomalyTimestamp,
+    aiEngine,
+    aiReleaseVersion,
+  ]);
 
   const detailChart = useMemo(() => {
     const rawSource =
@@ -982,6 +1016,7 @@ function PondDetailContent() {
                           forecast: aiForecast,
                           risk: aiRisk,
                         },
+                        force: true,
                       })
                     }
                     className="bg-[#f8fafc] border border-[#e2e8f0] h-[26px] px-2.5 rounded-full text-[10px] font-semibold text-[#0f172a] inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 shrink-0"
@@ -1104,9 +1139,16 @@ function PondDetailContent() {
                     </div>
                   )}
 
-                  <p className="text-[10px] leading-[15px] text-[#64748b] border-t border-[#e2e8f0] pt-2.5">
-                    {xaiData.confidenceNote}
-                  </p>
+                  <div className="border-t border-[#e2e8f0] pt-2.5 flex flex-col gap-1">
+                    {xaiData.cached && (
+                      <p className="text-[10px] font-medium text-[#0c6b98]">
+                        Cache stabil • Auto-update saat status berubah atau maks. 1×/24 jam
+                      </p>
+                    )}
+                    <p className="text-[10px] leading-[15px] text-[#64748b]">
+                      {xaiData.confidenceNote}
+                    </p>
+                  </div>
                 </>
               )}
             </section>

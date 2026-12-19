@@ -13,6 +13,14 @@ import {
 
 export type ExplainAiMode = 'LIVE_LLM' | 'DETERMINISTIC_XAI';
 
+export type ExplainCacheStatus =
+  | 'GENERATED_INITIAL'
+  | 'REFRESHED_LABEL_CHANGE'
+  | 'REFRESHED_DAILY_TTL'
+  | 'REFRESHED_MANUAL'
+  | 'CACHED_STABLE_24H'
+  | 'COOLDOWN_ACTIVE';
+
 export interface SensorInterpretationItem {
   parameter: WaterParameter;
   label: string;
@@ -36,6 +44,12 @@ export interface WaterAiExplanation {
   priorityActions: string[];
   confidenceNote: string;
   generatedAt: string;
+  cached?: boolean;
+  cacheStatus?: ExplainCacheStatus;
+  stateSignature?: string;
+  cachedAt?: string;
+  nextAutoRefreshAt?: string;
+  cooldownRemainingSec?: number;
 }
 
 export interface ExplainWaterInput {
@@ -613,6 +627,73 @@ async function callOpenAiCompatible(
   if (!text) return null;
 
   return parseLlmJsonIntoExplanation(text, providerLabel, model, fallback);
+}
+
+export function computeWaterExplainSignature(input: ExplainWaterInput): string {
+  const { telemetry, analysis } = input;
+  const rawMap: Record<WaterParameter, number | null> = {
+    ph: telemetry.ph,
+    temperature: telemetry.temperatureC,
+    turbidity: telemetry.turbidityNtu,
+    tds: telemetry.tdsPpm,
+  };
+
+  const paramStates = WATER_PARAMETERS.map((param) => {
+    const val = analysis.anomaly.parameters[param]?.value ?? rawMap[param];
+    const anomStatus = analysis.anomaly.parameters[param]?.status ?? 'insufficient_data';
+    const paramRisk = analysis.risk.byParameter[param]?.[120]?.riskLevel ?? null;
+    const status = mapSensorStatus(anomStatus, val, paramRisk);
+    return `${param}:${anomStatus}:${status}`;
+  });
+
+  const horizonStates = RISK_HORIZONS.map((h) => {
+    const target = analysis.risk.overallByHorizon[h];
+    return `${h}:${target?.riskLevel ?? 'none'}:${target?.activeViolation ? 1 : 0}:${
+      target?.highestContributingParameter ?? 'none'
+    }`;
+  });
+
+  return [
+    `eng:${analysis.engine}`,
+    `dq:${analysis.anomaly.dataQuality}`,
+    `anom:${analysis.anomaly.status}`,
+    ...horizonStates,
+    ...paramStates,
+  ].join('|');
+}
+
+export function hydrateCachedExplanationValues(
+  cached: WaterAiExplanation,
+  input: ExplainWaterInput
+): WaterAiExplanation {
+  const rawMap: Record<WaterParameter, number | null> = {
+    ph: input.telemetry.ph,
+    temperature: input.telemetry.temperatureC,
+    turbidity: input.telemetry.turbidityNtu,
+    tds: input.telemetry.tdsPpm,
+  };
+
+  const dataInterpretation = cached.dataInterpretation.map((item) => {
+    const val =
+      input.analysis.anomaly.parameters[item.parameter]?.value ??
+      rawMap[item.parameter] ??
+      null;
+    const anomStatus =
+      input.analysis.anomaly.parameters[item.parameter]?.status ?? 'insufficient_data';
+    const paramRisk =
+      input.analysis.risk.byParameter[item.parameter]?.[120]?.riskLevel ?? null;
+
+    return {
+      ...item,
+      valueText: formatParamReading(item.parameter, val),
+      status: mapSensorStatus(anomStatus, val, paramRisk),
+    };
+  });
+
+  return {
+    ...cached,
+    dataInterpretation,
+  };
 }
 
 export async function explainWaterAnalysis(
